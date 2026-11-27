@@ -4,53 +4,124 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
   <title>Clipboard Sync — Cài đặt</title>
+  <link rel="stylesheet" href="vendor/fluent.css">
   <style>
+    /* Windows 11 Settings layout built on Fluent 2 tokens. */
     :root {
-      --bg: #17171d; --surface: #202028; --surface-2: #2a2a34; --border: rgba(255,255,255,.09);
-      --text: #ececf1; --muted: #9a9aa8; --accent: #4f8cff; --ok: #34c77b; --err: #ff5d5d;
-      font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; color-scheme: dark;
+      --page-bg: var(--colorNeutralBackground3);
+      --card-bg: var(--colorNeutralBackground1);
+      font-family: "Segoe UI Variable Text", var(--fontFamilyBase);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --page-bg: #202020; --card-bg: #2b2b2b; }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-size: 13.5px; }
-    main { max-width: 680px; margin: 0 auto; padding: 24px 24px 40px; }
-    h1 { font-size: 22px; margin: 0 0 4px; }
-    .sub { color: var(--muted); margin: 0 0 20px; }
-    section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
-    h2 { font-size: 15px; margin: 0 0 12px; }
-    .row { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
-    .row label { flex: 1; }
-    .row .hint { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-    input[type=text], input[type=number], input[type=password] {
-      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
-      border-radius: 7px; height: 32px; padding: 0 10px; font: inherit; outline: none;
+    body {
+      margin: 0; background: var(--page-bg); color: var(--colorNeutralForeground1);
+      font-size: var(--fontSizeBase300); line-height: var(--lineHeightBase300);
     }
-    input:focus { border-color: var(--accent); }
-    input[type=number] { width: 90px; }
-    input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+    .icon { width: 16px; height: 16px; fill: currentColor; flex: none; }
+    main { max-width: 760px; margin: 0 auto; padding: 28px 28px 40px; }
+
+    h1 { margin: 0; font-size: var(--fontSizeHero700); line-height: var(--lineHeightHero700); font-weight: var(--fontWeightSemibold); }
+    .sub { margin: 4px 0 0; color: var(--colorNeutralForeground3); font-size: var(--fontSizeBase200); }
+    h2 { margin: 28px 0 8px; font-size: var(--fontSizeBase300); font-weight: var(--fontWeightSemibold); }
+
+    /* SettingsCard */
+    .group { display: flex; flex-direction: column; gap: 4px; }
+    .setting {
+      background: var(--card-bg);
+      border: var(--strokeWidthThin) solid var(--colorNeutralStrokeAlpha);
+      border-radius: var(--borderRadiusLarge);
+    }
+    .row { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 12px 16px; }
+    .row > .icon { width: 20px; height: 20px; color: var(--colorNeutralForeground2); }
+    .row .text { flex: 1; min-width: 0; }
+    .row .title { display: block; }
+    .row .desc { display: block; color: var(--colorNeutralForeground3); font-size: var(--fontSizeBase200); line-height: var(--lineHeightBase200); }
+    .row .controls { display: flex; align-items: center; gap: 8px; flex: none; }
+    .expand { padding: 12px 16px 14px 52px; border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2); }
+
+    /* Fluent Input / Textarea */
+    input[type=text], input[type=number], input[type=password], textarea {
+      height: 32px; padding: 0 10px;
+      background: var(--colorNeutralBackground1); color: var(--colorNeutralForeground1); font: inherit;
+      border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+      border-bottom-color: var(--colorNeutralStrokeAccessible);
+      border-radius: var(--borderRadiusMedium); outline: none;
+    }
+    input:hover, textarea:hover { border-color: var(--colorNeutralStroke1Hover); border-bottom-color: var(--colorNeutralStrokeAccessibleHover); }
+    input:focus, textarea:focus { border-bottom: var(--strokeWidthThick) solid var(--colorCompoundBrandStroke); padding-bottom: 0; }
+    input::placeholder, textarea::placeholder { color: var(--colorNeutralForeground4); }
+    input:disabled { background: var(--colorNeutralBackgroundDisabled); color: var(--colorNeutralForegroundDisabled); border-color: var(--colorNeutralStrokeDisabled); cursor: not-allowed; }
+    input[type=number] { width: 96px; }
+    textarea { width: 100%; height: 76px; padding: 6px 10px; resize: vertical; font-family: "Cascadia Code", var(--fontFamilyMonospace); font-size: var(--fontSizeBase200); }
+    .hotkey { width: 180px; text-align: center; cursor: pointer; }
+
+    /* Fluent Switch, with the Windows "Bật / Tắt" text */
+    .switch { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; }
+    .switch::before { content: "Tắt"; color: var(--colorNeutralForeground1); }
+    .switch:has(input:checked)::before { content: "Bật"; }
+    .switch input {
+      appearance: none; position: relative; flex: none; margin: 0;
+      width: 40px; height: 20px; border-radius: var(--borderRadiusCircular);
+      border: var(--strokeWidthThin) solid var(--colorNeutralStrokeAccessible);
+      background: transparent; cursor: pointer;
+      transition: background var(--durationFaster);
+    }
+    .switch input::before {
+      content: ""; position: absolute; top: 3px; left: 3px;
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--colorNeutralStrokeAccessible);
+      transition: left var(--durationNormal) var(--curveEasyEase);
+    }
+    .switch input:hover { border-color: var(--colorNeutralStrokeAccessibleHover); }
+    .switch input:checked { background: var(--colorCompoundBrandBackground); border-color: transparent; }
+    .switch input:checked:hover { background: var(--colorCompoundBrandBackgroundHover); }
+    .switch input:checked::before { left: 23px; background: var(--colorNeutralForegroundInverted); }
+    .switch input:focus-visible { outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2); outline-offset: 2px; }
+    .switch input:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* Fluent Button */
     button {
-      height: 32px; padding: 0 14px; border-radius: 7px; border: 1px solid var(--border);
-      background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 32px; padding: 0 12px; min-width: 96px;
+      border: var(--strokeWidthThin) solid var(--colorNeutralStroke1); border-radius: var(--borderRadiusMedium);
+      background: var(--colorNeutralBackground1); color: var(--colorNeutralForeground1);
+      font: inherit; font-weight: var(--fontWeightSemibold); white-space: nowrap; cursor: pointer;
     }
-    button:hover { border-color: var(--accent); }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.danger:hover { border-color: var(--err); color: var(--err); }
-    .providers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
-    .provider {
-      border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: var(--surface-2);
-      display: flex; flex-direction: column; gap: 8px;
+    button:hover { background: var(--colorNeutralBackground1Hover); border-color: var(--colorNeutralStroke1Hover); }
+    button:active { background: var(--colorNeutralBackground1Pressed); }
+    button:focus-visible { outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2); outline-offset: 1px; }
+    button:disabled { background: var(--colorNeutralBackgroundDisabled); color: var(--colorNeutralForegroundDisabled); border-color: var(--colorNeutralStrokeDisabled); cursor: not-allowed; }
+    button.primary { background: var(--colorBrandBackground); border-color: transparent; color: var(--colorNeutralForegroundOnBrand); }
+    button.primary:hover { background: var(--colorBrandBackgroundHover); }
+    button.primary:active { background: var(--colorBrandBackgroundPressed); }
+    button.danger { color: var(--colorStatusDangerForeground1); }
+
+    /* Provider rows */
+    .provider-fields { display: flex; gap: 8px; }
+    .provider-fields input { flex: 1; min-width: 0; }
+    .row .desc.state { display: flex; align-items: center; gap: 4px; }
+    .state.on { color: var(--colorStatusSuccessForeground1); }
+
+    /* Fluent MessageBar */
+    .message-bar {
+      display: flex; align-items: flex-start; gap: 8px; min-height: 36px; padding: 8px 12px;
+      border: var(--strokeWidthThin) solid var(--colorNeutralStroke1); border-radius: var(--borderRadiusMedium);
+      background: var(--colorNeutralBackground3);
     }
-    .provider.active { border-color: var(--ok); }
-    .provider .name { font-weight: 600; font-size: 14px; }
-    .provider .state { color: var(--muted); font-size: 12px; }
-    .provider.active .state { color: var(--ok); }
-    .provider input { width: 100%; height: 28px; font-size: 12px; }
-    .status { padding: 10px 12px; border-radius: 8px; background: var(--surface-2); color: var(--muted); }
-    .status.error { color: var(--err); }
-    .msg { min-height: 18px; color: var(--muted); font-size: 12.5px; margin-top: 6px; }
-    .msg.error { color: var(--err); }
-    .hotkey { width: 200px; text-align: center; cursor: pointer; }
-    code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
-    textarea { width: 100%; height: 60px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 8px; font: inherit; resize: vertical; }
+    .message-bar .icon { margin-top: 2px; color: var(--colorNeutralForeground3); }
+    .message-bar[data-state="idle"] { border-color: var(--colorStatusSuccessBorder1); background: var(--colorStatusSuccessBackground1); }
+    .message-bar[data-state="idle"] .icon { color: var(--colorStatusSuccessForeground1); }
+    .message-bar[data-state="syncing"] .icon { color: var(--colorCompoundBrandForeground1); }
+    .message-bar[data-state="error"] { border-color: var(--colorStatusDangerBorder1); background: var(--colorStatusDangerBackground1); }
+    .message-bar[data-state="error"] .icon { color: var(--colorStatusDangerForeground1); }
+
+    .msg { min-height: 20px; margin-top: 8px; color: var(--colorStatusSuccessForeground1); font-size: var(--fontSizeBase200); }
+    .msg:empty { display: none; }
+    .msg.error { color: var(--colorStatusDangerForeground1); }
+    code { padding: 0 4px; border-radius: var(--borderRadiusSmall); background: var(--colorNeutralBackground3); font-family: "Cascadia Code", var(--fontFamilyMonospace); font-size: 12px; }
   </style>
 </head>
 <body>
@@ -58,72 +129,88 @@
   <h1>Cài đặt</h1>
   <p class="sub" id="about"></p>
 
-  <section>
-    <h2>Chung</h2>
-    <div class="row">
-      <label>Phím tắt mở lịch sử<span class="hint">Bấm vào ô rồi nhấn tổ hợp phím mới</span></label>
-      <input type="text" id="hotkey" class="hotkey" readonly>
+  <h2>Chung</h2>
+  <div class="group">
+    <div class="setting row">
+      <i data-icon="keyboard"></i>
+      <label class="text" for="hotkey"><span class="title">Phím tắt mở lịch sử</span><span class="desc">Bấm vào ô rồi nhấn tổ hợp phím mới</span></label>
+      <div class="controls"><input type="text" id="hotkey" class="hotkey" readonly></div>
     </div>
-    <div class="row">
-      <label for="overrideWinV">Dùng Win+V thay cho clipboard của Windows<span class="hint">Tắt phím Win+V của Windows (chỉ cho tài khoản này) để mở Clipboard Sync. Tắt tuỳ chọn là trả lại như cũ.</span></label>
-      <input type="checkbox" id="overrideWinV">
+    <div class="setting row">
+      <i data-icon="clipboard_paste"></i>
+      <label class="text" for="overrideWinV"><span class="title">Dùng Win+V thay cho clipboard của Windows</span><span class="desc">Tắt phím Win+V của Windows (chỉ cho tài khoản này) để mở Clipboard Sync. Tắt tuỳ chọn là trả lại như cũ.</span></label>
+      <label class="switch"><input type="checkbox" id="overrideWinV" role="switch"></label>
     </div>
-    <div class="row">
-      <label for="pasteOnSelect">Dán ngay khi chọn thẻ<span class="hint">Tắt thì chỉ copy vào clipboard, bạn tự nhấn Ctrl+V</span></label>
-      <input type="checkbox" id="pasteOnSelect">
+    <div class="setting row">
+      <i data-icon="checkmark_circle"></i>
+      <label class="text" for="pasteOnSelect"><span class="title">Dán ngay khi chọn thẻ</span><span class="desc">Tắt thì chỉ copy vào clipboard, bạn tự nhấn Ctrl+V</span></label>
+      <label class="switch"><input type="checkbox" id="pasteOnSelect" role="switch"></label>
     </div>
-    <div class="row">
-      <label for="launchAtLogin">Khởi động cùng Windows</label>
-      <input type="checkbox" id="launchAtLogin">
+    <div class="setting row">
+      <i data-icon="rocket"></i>
+      <label class="text" for="launchAtLogin"><span class="title">Khởi động cùng Windows</span></label>
+      <label class="switch"><input type="checkbox" id="launchAtLogin" role="switch"></label>
     </div>
-    <div class="row">
-      <label for="maxItems">Số mục tối đa<span class="hint">Mục đã ghim không bị tính và không bị xoá</span></label>
-      <input type="number" id="maxItems" min="20" max="5000" step="10">
+    <div class="setting row">
+      <i data-icon="history"></i>
+      <label class="text" for="maxItems"><span class="title">Số mục tối đa</span><span class="desc">Mục đã ghim không bị tính và không bị xoá</span></label>
+      <div class="controls"><input type="number" id="maxItems" min="20" max="5000" step="10"></div>
     </div>
-    <div class="row">
-      <label for="maxFileCopyMB">Lưu bản sao file khi copy file (MB)<span class="hint">File lớn hơn chỉ lưu đường dẫn; bản sao dùng để dán lại và đồng bộ sang máy khác</span></label>
-      <input type="number" id="maxFileCopyMB" min="0" max="150">
+    <div class="setting row">
+      <i data-icon="document"></i>
+      <label class="text" for="maxFileCopyMB"><span class="title">Lưu bản sao file khi copy file (MB)</span><span class="desc">File lớn hơn chỉ lưu đường dẫn; bản sao dùng để dán lại và đồng bộ sang máy khác</span></label>
+      <div class="controls"><input type="number" id="maxFileCopyMB" min="0" max="150"></div>
     </div>
-    <div class="row" style="align-items:flex-start">
-      <label>Bỏ qua các app (mỗi dòng một tên tiến trình, không có .exe)
-        <textarea id="ignoredApps" spellcheck="false"></textarea>
-      </label>
+    <div class="setting">
+      <div class="row">
+        <i data-icon="apps"></i>
+        <label class="text" for="ignoredApps"><span class="title">Bỏ qua các app</span><span class="desc">Mỗi dòng một tên tiến trình, không có <code>.exe</code></span></label>
+      </div>
+      <div class="expand"><textarea id="ignoredApps" spellcheck="false"></textarea></div>
     </div>
-    <div class="msg" id="general-msg"></div>
-  </section>
+  </div>
+  <div class="msg" id="general-msg"></div>
 
-  <section>
-    <h2>Đồng bộ cloud</h2>
-    <div class="providers" id="providers"></div>
-    <div class="status" id="sync-status"></div>
-    <div class="row">
-      <label for="intervalMin">Chu kỳ đồng bộ (phút)</label>
-      <input type="number" id="intervalMin" min="1" max="120">
+  <h2>Đồng bộ cloud</h2>
+  <div class="group">
+    <div class="message-bar" id="sync-flash"><i data-icon="info"></i><span id="sync-status"></span></div>
+    <div class="group" id="providers"></div>
+    <div class="setting row">
+      <i data-icon="arrow_sync"></i>
+      <label class="text" for="intervalMin"><span class="title">Chu kỳ đồng bộ (phút)</span></label>
+      <div class="controls"><input type="number" id="intervalMin" min="1" max="120"></div>
     </div>
-    <div class="row">
-      <label for="syncFiles">Đồng bộ cả nội dung file đã copy</label>
-      <input type="checkbox" id="syncFiles">
+    <div class="setting row">
+      <i data-icon="folder"></i>
+      <label class="text" for="syncFiles"><span class="title">Đồng bộ cả nội dung file đã copy</span></label>
+      <label class="switch"><input type="checkbox" id="syncFiles" role="switch"></label>
     </div>
-    <div class="row">
-      <label>Mã hoá đầu-cuối<span class="hint" id="pass-hint">Dùng cùng một mật khẩu trên mọi máy. Không lấy lại được nếu quên.</span></label>
-      <input type="password" id="passphrase" placeholder="Mật khẩu mã hoá" autocomplete="new-password">
-      <button id="save-pass">Lưu</button>
+    <div class="setting row">
+      <i data-icon="shield_lock"></i>
+      <label class="text" for="passphrase"><span class="title">Mã hoá đầu-cuối</span><span class="desc" id="pass-hint">Dùng cùng một mật khẩu trên mọi máy. Không lấy lại được nếu quên.</span></label>
+      <div class="controls">
+        <input type="password" id="passphrase" placeholder="Mật khẩu mã hoá" autocomplete="new-password">
+        <button id="save-pass">Lưu</button>
+      </div>
     </div>
-    <div class="row">
+    <div class="setting row">
+      <i data-icon="cloud"></i>
+      <span class="text"><span class="title">Đồng bộ ngay</span><span class="desc">Tải lên mục mới và lấy về thay đổi từ máy khác</span></span>
       <button class="primary" id="sync-now">Đồng bộ ngay</button>
-      <span class="spacer" style="flex:1"></span>
     </div>
-    <div class="msg" id="sync-msg"></div>
-  </section>
+  </div>
+  <div class="msg" id="sync-msg"></div>
 
-  <section>
-    <h2>Dữ liệu</h2>
-    <div class="row">
-      <label>Xoá toàn bộ lịch sử (giữ lại mục đã ghim)<span class="hint" id="data-dir"></span></label>
+  <h2>Dữ liệu</h2>
+  <div class="group">
+    <div class="setting row">
+      <i data-icon="delete"></i>
+      <span class="text"><span class="title">Xoá toàn bộ lịch sử</span><span class="desc">Mục đã ghim được giữ lại. <span id="data-dir"></span></span></span>
       <button class="danger" id="clear">Xoá lịch sử</button>
     </div>
-  </section>
+  </div>
 </main>
+<script src="vendor/icons.js"></script>
 <script src="settings.js"></script>
 </body>
 </html>

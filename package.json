@@ -8,7 +8,8 @@
     "start": "electron .",
     "test": "node test/sync.test.js",
     "icon": "node scripts/make-icon.js",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis",
+    "fluent": "node scripts/build-fluent.js"
   },
   "author": "vuthanhcongwork",
   "license": "UNLICENSED",
@@ -17,6 +18,8 @@
     "koffi": "^2.16.4"
   },
   "devDependencies": {
+    "@fluentui/svg-icons": "^1.1.347",
+    "@fluentui/tokens": "^1.0.0-alpha.25",
     "electron": "^33.4.11",
     "electron-builder": "^25.1.8"
   },

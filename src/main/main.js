@@ -3,7 +3,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const {
   app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, clipboard,
-  nativeImage, screen, shell, protocol, net, dialog,
+  nativeImage, screen, shell, protocol, net, dialog, nativeTheme,
 } = require('electron');
 const win32 = require('./win32');
 const { Settings } = require('./settings');
@@ -33,6 +33,7 @@ let panel;
 let settingsWin;
 let tray;
 let prevWindow = 0;
+let panelArea = null; // work area of the display the panel is shown on
 let hotkeyError = null;
 
 app.setAppUserModelId('com.vuthanhcong.clipboardsync');
@@ -110,12 +111,18 @@ function createPanel() {
   });
 }
 
+// Grows the panel window upward to make room for the Space preview, or shrinks it back.
+function setPanelHeight(h) {
+  const { x, y, width, height } = panelArea;
+  const target = Math.min(h, height);
+  panel.setBounds({ x, y: y + height - target, width, height: target });
+}
+
 function showPanel() {
   if (panel.isVisible()) return;
   prevWindow = win32.foregroundWindow();
-  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  const { x, y, width, height } = display.workArea;
-  panel.setBounds({ x, y: y + height - PANEL_HEIGHT, width, height: PANEL_HEIGHT });
+  panelArea = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  setPanelHeight(PANEL_HEIGHT);
   panel.webContents.send('panel:shown');
   panel.show();
   panel.focus();
@@ -146,7 +153,8 @@ function openSettings() {
     title: 'Clipboard Sync — Cài đặt',
     icon: ICON,
     autoHideMenuBar: true,
-    backgroundColor: '#17171d',
+    // Primer bgColor-default for the current Windows theme.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0d1117' : '#ffffff',
     webPreferences: { preload: path.join(__dirname, '..', 'preload.js') },
   });
   settingsWin.loadFile(path.join(__dirname, '..', 'renderer', 'settings.html'));
@@ -327,6 +335,10 @@ ipcMain.handle('item:reveal', (_e, id) => {
 });
 
 ipcMain.handle('panel:hide', () => hidePanel());
+ipcMain.handle('panel:preview', (_e, open) => {
+  if (!panel.isVisible() || !panelArea) return;
+  setPanelHeight(open ? PANEL_HEIGHT + Math.min(560, Math.round(panelArea.height * 0.6)) : PANEL_HEIGHT);
+});
 ipcMain.handle('settings:open', () => openSettings());
 
 ipcMain.handle('settings:get', () => ({

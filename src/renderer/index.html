@@ -4,47 +4,52 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' clip: data:; style-src 'self' 'unsafe-inline'">
   <title>Clipboard Sync</title>
+  <link rel="stylesheet" href="vendor/fluent.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <section class="preview" id="preview" aria-label="Xem trước" hidden></section>
   <div class="panel">
     <header class="toolbar">
-      <div class="search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <label class="search-box">
+        <i data-icon="search"></i>
         <input id="search" type="text" placeholder="Tìm trong lịch sử…" spellcheck="false" autocomplete="off">
-      </div>
-      <nav class="filters" id="filters">
-        <button data-filter="all" class="active">Tất cả</button>
-        <button data-filter="text">Văn bản</button>
-        <button data-filter="image">Hình ảnh</button>
-        <button data-filter="files">File</button>
-        <button data-filter="pinned">Đã ghim</button>
+      </label>
+      <nav class="tab-list" id="filters" role="tablist">
+        <button data-filter="all" class="active" role="tab"><i data-icon="apps"></i>Tất cả</button>
+        <button data-filter="text" role="tab"><i data-icon="text_description"></i>Văn bản</button>
+        <button data-filter="image" role="tab"><i data-icon="image"></i>Hình ảnh</button>
+        <button data-filter="files" role="tab"><i data-icon="document"></i>File</button>
+        <button data-filter="pinned" role="tab"><i data-icon="pin"></i>Đã ghim</button>
       </nav>
       <div class="spacer"></div>
-      <button class="sync" id="sync" title="Đồng bộ">
-        <span class="dot"></span><span id="sync-label">Chưa đồng bộ</span>
+      <button class="btn subtle sync" id="sync" title="Đồng bộ">
+        <i data-icon="arrow_sync"></i><span id="sync-label">Chưa đồng bộ</span>
       </button>
-      <button class="icon-btn" id="settings" title="Cài đặt">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <button class="btn subtle icon-only" id="settings" title="Cài đặt" aria-label="Cài đặt">
+        <i data-icon="settings"></i>
       </button>
     </header>
     <main class="strip" id="strip" tabindex="-1"></main>
     <div class="empty" id="empty" hidden>
+      <i data-icon="clipboard_paste" class="empty-icon"></i>
       <p class="empty-title">Chưa có gì ở đây</p>
       <p>Copy văn bản, ảnh hoặc file — chúng sẽ xuất hiện thành thẻ để bạn dán lại.</p>
     </div>
     <footer class="hints">
       <span><kbd>←</kbd><kbd>→</kbd> chọn</span>
+      <span><kbd>Space</kbd> xem trước</span>
       <span><kbd>Enter</kbd> dán</span>
-      <span><kbd>Shift</kbd>+<kbd>Enter</kbd> dán chữ thuần</span>
-      <span><kbd>Ctrl</kbd>+<kbd>1–9</kbd> dán nhanh</span>
-      <span><kbd>Ctrl</kbd>+<kbd>P</kbd> ghim</span>
+      <span><kbd>Shift</kbd><kbd>Enter</kbd> dán chữ thuần</span>
+      <span><kbd>Ctrl</kbd><kbd>1–9</kbd> dán nhanh</span>
+      <span><kbd>Ctrl</kbd><kbd>P</kbd> ghim</span>
       <span><kbd>Del</kbd> xoá</span>
       <span><kbd>Esc</kbd> đóng</span>
     </footer>
   </div>
-  <div class="menu" id="menu" hidden></div>
-  <div class="toast" id="toast" hidden></div>
+  <div class="menu" id="menu" role="menu" hidden></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="vendor/icons.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

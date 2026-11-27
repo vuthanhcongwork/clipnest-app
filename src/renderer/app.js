@@ -9,17 +9,10 @@ let selected = 0;
 let filter = 'all';
 
 const KIND = { text: 'Văn bản', image: 'Hình ảnh', files: 'File' };
-const HEAD_COLORS = ['#5b6cff', '#e0592a', '#16a37f', '#c2417a', '#7b5bd6', '#d18b0f', '#2b8fd6', '#5c8a2b', '#b84e4e', '#3e7f8f'];
-const PIN_SVG = '<svg class="pin" viewBox="0 0 24 24"><path d="M16 3l5 5-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z"/></svg>';
+const KIND_ICON = { text: 'text_description', image: 'image', files: 'document' };
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-function colorFor(name) {
-  let h = 0;
-  for (const ch of name || '') h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return HEAD_COLORS[h % HEAD_COLORS.length];
 }
 
 function timeAgo(ts) {
@@ -59,21 +52,33 @@ function body(item) {
   if (item.type === 'files') {
     const [first, ...rest] = item.files;
     return `<div class="card-body"><div class="files">
-      <div class="first"><img src="clip://thumb/${item.id}" alt="" onerror="this.style.visibility='hidden'">
+      <div class="first"><img src="clip://thumb/${item.id}" alt="">
         <span class="name">${esc(first.name)}</span></div>
       ${rest.length ? `<div class="more">+ ${rest.length} mục khác: ${esc(rest.slice(0, 4).map((f) => f.name).join(', '))}</div>` : ''}
-      ${item.device !== deviceId && !item.files.some((f) => f.blob) ? '<div class="missing">Chỉ có tên file — nội dung không được đồng bộ</div>' : ''}
+      ${item.device !== deviceId && !item.files.some((f) => f.blob) ? `<div class="missing">${icon('warning')}Chỉ có tên file — nội dung không được đồng bộ</div>` : ''}
     </div></div>`;
   }
   const text = item.preview || '';
   const trimmed = text.trim();
-  if (/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(trimmed) || /^rgba?\([\d\s.,%]+\)$/i.test(trimmed)) {
+  if (isColor(trimmed)) {
     return `<div class="card-body media"><div class="color-swatch" style="background:${esc(trimmed)}"></div>
       <pre class="text big on-color">${esc(trimmed)}</pre></div>`;
   }
-  const isCode = /[{};]|^\s{2,}\S|=>|<\/?[a-z]/m.test(text) && text.split('\n').length > 1;
+  const code = isCode(text);
   const isBig = trimmed.length <= 24 && !trimmed.includes('\n');
-  return `<div class="card-body"><pre class="text${isCode ? ' code' : ''}${isBig ? ' big' : ''}">${esc(text.slice(0, 500))}</pre></div>`;
+  return `<div class="card-body${code ? ' code-body' : ''}"><pre class="text${code ? ' code' : ''}${isBig ? ' big' : ''}">${esc(text.slice(0, 500))}</pre></div>`;
+}
+
+function isColor(s) {
+  return /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s) || /^rgba?\([\d\s.,%]+\)$/i.test(s);
+}
+
+function lineCount(s) {
+  return (s.match(/\n/g) || []).length + 1;
+}
+
+function isCode(s) {
+  return /[{};]|^\s{2,}\S|=>|<\/?[a-z]/m.test(s) && s.split('\n').length > 1;
 }
 
 function footText(item) {
@@ -89,17 +94,19 @@ function render() {
   selected = Math.min(selected, Math.max(0, visible.length - 1));
   strip.innerHTML = visible.map((item, idx) => {
     const src = item.source || {};
-    return `<article class="card${idx === selected ? ' selected' : ''}" data-idx="${idx}" style="--head:${colorFor(src.name || item.type)}">
+    const appName = src.name || 'Không rõ nguồn';
+    return `<article class="card${idx === selected ? ' selected' : ''}" data-idx="${idx}">
       <div class="card-head">
-        <div class="meta"><div class="kind">${KIND[item.type]}</div><div class="when">${timeAgo(item.copiedAt)}${src.name ? ` · ${esc(src.name)}` : ''}</div></div>
-        ${item.pinned ? PIN_SVG : ''}
-        ${src.icon ? `<img class="app" src="${src.icon}" alt="">` : ''}
+        ${src.icon ? `<img class="app" src="${src.icon}" alt="">` : `<span class="app-fallback">${icon('copy')}</span>`}
+        <div class="meta"><span class="app-name" title="${esc(appName)}">${esc(appName)}</span><span class="when">${timeAgo(item.copiedAt)}</span></div>
+        ${item.pinned ? icon('pin', 'pin') : ''}
       </div>
       ${body(item)}
-      <div class="card-foot"><span>${footText(item)}</span>${idx < 9 ? `<span class="num">${idx + 1}</span>` : ''}</div>
+      <div class="card-foot">${icon(KIND_ICON[item.type])}<span>${footText(item)}</span>${idx < 9 ? `<span class="num">${idx + 1}</span>` : ''}</div>
     </article>`;
   }).join('');
   $('#empty').hidden = visible.length > 0;
+  if (previewOpen) renderPreview();
 }
 
 function select(idx, { scroll = true } = {}) {
@@ -111,6 +118,7 @@ function select(idx, { scroll = true } = {}) {
     card.classList.add('selected');
     if (scroll) card.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
+  if (previewOpen) renderPreview();
 }
 
 async function refresh() {
@@ -138,27 +146,113 @@ function paste(item, opts) {
   if (item) run(window.api.paste(item.id, opts));
 }
 
+// ---------------------------------------------------------------- Space preview
+
+const preview = $('#preview');
+let previewOpen = false;
+let previewToken = 0;
+
+function previewBody(item, token) {
+  if (item.type === 'image') {
+    const src = item.blobs && item.blobs[0] ? `clip://blob/${item.blobs[0]}` : `clip://thumb/${item.id}`;
+    const img = `<img src="${src}" alt="">`;
+    return `<div class="preview-body media checker">${img}</div>`;
+  }
+  if (item.type === 'files') {
+    const rows = item.files.map((f) => `<div class="file-row">${icon(f.isDir ? 'folder' : 'document')}
+      <span class="meta"><span class="name">${esc(f.name)}</span>${f.path ? `<span class="path">${esc(f.path)}</span>` : ''}</span>
+      ${f.blob ? `<span class="saved">${icon('checkmark_circle')}Đã lưu bản sao</span>` : ''}
+      ${f.size ? `<span class="size">${fmtSize(f.size)}</span>` : ''}</div>`).join('');
+    return `<div class="preview-body"><div class="file-list">${rows}</div></div>`;
+  }
+  const trimmed = (item.preview || '').trim();
+  if (isColor(trimmed)) {
+    return `<div class="preview-body media" style="background:${esc(trimmed)}"><span class="swatch-label">${esc(trimmed)}</span></div>`;
+  }
+  // Show the stored preview now, then swap in the full text (long text lives in a blob).
+  const fill = (text) => `<div class="preview-body"><pre class="${isCode(text) ? 'code' : ''}">${esc(text)}</pre></div>`;
+  if (item.preview && item.preview.length < item.length) {
+    window.api.fullText(item.id).then((text) => {
+      if (token !== previewToken || text == null) return;
+      preview.querySelector('.preview-body').outerHTML = fill(text);
+      const sub = preview.querySelector('.sub');
+      sub.textContent = sub.textContent.replace(/\d+\+ dòng$/, `${lineCount(text)} dòng`);
+    }).catch(() => {});
+  }
+  return fill(item.preview || '');
+}
+
+function renderPreview() {
+  const item = visible[selected];
+  if (!item) return closePreview();
+  const token = ++previewToken;
+  const src = item.source || {};
+  const info = [timeAgo(item.copiedAt), footText(item)];
+  if (item.type === 'text') info.push(`${lineCount(item.preview)}${item.preview.length < item.length ? '+' : ''} dòng`);
+  preview.innerHTML = `<header class="preview-head">
+      ${src.icon ? `<img class="app" src="${src.icon}" alt="">` : icon(KIND_ICON[item.type])}
+      <span class="meta"><span class="title">${esc(src.name || KIND[item.type])}</span><span class="sub">${esc(info.join(' · '))}</span></span>
+      <button class="btn primary" data-act="paste">${icon('clipboard_paste')}Dán</button>
+      <button class="btn subtle" data-act="copy">${icon('copy')}Chỉ copy</button>
+      <button class="btn subtle icon-only" data-act="close" title="Đóng (Space)" aria-label="Đóng">${icon('dismiss')}</button>
+    </header>${previewBody(item, token)}`;
+  preview.hidden = false;
+}
+
+async function openPreview() {
+  if (!visible[selected]) return;
+  previewOpen = true;
+  closeMenu();
+  // Grow the window first so the preview never renders squashed.
+  await window.api.setPreview(true);
+  if (previewOpen) renderPreview();
+}
+
+function closePreview() {
+  preview.hidden = true;
+  preview.innerHTML = '';
+  if (!previewOpen) return;
+  previewOpen = false;
+  window.api.setPreview(false);
+}
+
+preview.addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]');
+  if (!act) return;
+  const item = visible[selected];
+  if (act.dataset.act === 'close') closePreview();
+  else paste(item, { copyOnly: act.dataset.act === 'copy' });
+});
+
+// A full image may not be on this device yet (synced item): fall back to the thumbnail.
+preview.addEventListener('error', (e) => {
+  const img = e.target;
+  if (img.tagName === 'IMG' && !img.src.includes('clip://thumb/')) img.src = img.src.replace(/clip:\/\/blob\/.*/, `clip://thumb/${visible[selected].id}`);
+}, true);
+
 // ---------------------------------------------------------------- menu
 
 function openMenu(item, x, y) {
   const entries = [
-    ['Dán', () => paste(item)],
-    item.type === 'text' && ['Dán dạng chữ thuần', () => paste(item, { plain: true })],
-    ['Chỉ copy (không dán)', () => paste(item, { copyOnly: true })],
+    ['Dán', 'clipboard_paste', () => paste(item)],
+    ['Xem trước (Space)', 'eye', () => openPreview()],
+    item.type === 'text' && ['Dán dạng chữ thuần', 'text_font', () => paste(item, { plain: true })],
+    ['Chỉ copy (không dán)', 'copy', () => paste(item, { copyOnly: true })],
     ['-'],
-    [item.pinned ? 'Bỏ ghim' : 'Ghim', () => run(window.api.pin(item.id, !item.pinned))],
-    item.type !== 'text' && [item.type === 'files' ? 'Mở thư mục chứa' : 'Mở ảnh', () => run(window.api.reveal(item.id))],
+    [item.pinned ? 'Bỏ ghim' : 'Ghim', item.pinned ? 'pin_off' : 'pin', () => run(window.api.pin(item.id, !item.pinned))],
+    item.type !== 'text' && [item.type === 'files' ? 'Mở thư mục chứa' : 'Mở ảnh', item.type === 'files' ? 'folder' : 'image', () => run(window.api.reveal(item.id))],
     ['-'],
-    ['Xoá', () => run(window.api.remove(item.id)), 'danger'],
+    ['Xoá', 'delete', () => run(window.api.remove(item.id)), 'danger'],
   ].filter(Boolean);
   menu.innerHTML = '';
-  for (const [label, fn, cls] of entries) {
+  for (const [label, iconName, fn, cls] of entries) {
     if (label === '-') {
       menu.appendChild(document.createElement('hr'));
       continue;
     }
     const b = document.createElement('button');
-    b.textContent = label;
+    b.setAttribute('role', 'menuitem');
+    b.innerHTML = `${icon(iconName)}<span>${esc(label)}</span>`;
     if (cls) b.className = cls;
     b.onclick = () => { closeMenu(); fn(); };
     menu.appendChild(b);
@@ -183,6 +277,11 @@ strip.addEventListener('click', (e) => {
   else select(idx, { scroll: false });
 });
 
+// Hide file icons whose thumbnail is missing (CSP blocks inline onerror handlers).
+strip.addEventListener('error', (e) => {
+  if (e.target.tagName === 'IMG' && !e.target.classList.contains('thumb')) e.target.style.visibility = 'hidden';
+}, true);
+
 strip.addEventListener('contextmenu', (e) => {
   const card = e.target.closest('.card');
   if (!card) return;
@@ -201,6 +300,8 @@ strip.addEventListener('wheel', (e) => {
 
 document.addEventListener('mousedown', (e) => {
   if (!menu.hidden && !menu.contains(e.target)) closeMenu();
+  // Clicking the empty area around the preview closes it.
+  if (previewOpen && e.target === document.body) closePreview();
 });
 
 search.addEventListener('input', () => {
@@ -229,7 +330,14 @@ document.addEventListener('keydown', (e) => {
   }
   const item = visible[selected];
   const inSearch = document.activeElement === search;
-  if (e.key === 'Escape') {
+  if (e.key === ' ' && !(inSearch && search.value)) {
+    // Space toggles the preview, unless it is being typed into the search box.
+    e.preventDefault();
+    if (previewOpen) closePreview();
+    else openPreview();
+  } else if (e.key === 'Escape' && previewOpen) {
+    closePreview();
+  } else if (e.key === 'Escape') {
     if (search.value) {
       search.value = '';
       render();
@@ -238,10 +346,12 @@ document.addEventListener('keydown', (e) => {
     }
   } else if (e.key === 'ArrowRight' || (e.key === 'Tab' && !e.shiftKey)) {
     e.preventDefault();
+    strip.focus(); // leave the search box so Space previews instead of typing
     select(selected + 1);
   } else if (e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey)) {
     if (inSearch && search.selectionStart > 0 && e.key === 'ArrowLeft') return;
     e.preventDefault();
+    strip.focus();
     select(selected - 1);
   } else if (e.key === 'Home' && !inSearch) {
     select(0);
@@ -288,6 +398,11 @@ let deviceId = null;
 
 window.api.on('items:changed', refresh);
 window.api.on('sync:status', showSync);
+window.api.on('panel:hidden', () => {
+  // The main process resets the window height on the next show.
+  previewOpen = false;
+  closePreview();
+});
 window.api.on('panel:shown', async () => {
   closeMenu();
   search.value = '';
@@ -299,6 +414,8 @@ window.api.on('panel:shown', async () => {
   showSync(await window.api.syncStatus());
   search.focus();
 });
+
+hydrateIcons();
 
 (async () => {
   deviceId = (await window.api.getSettings()).deviceId;

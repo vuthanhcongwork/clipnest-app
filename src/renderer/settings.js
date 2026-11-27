@@ -48,9 +48,12 @@ function renderProviders() {
   for (const p of PROVIDERS) {
     const cfg = settings.sync.clients[p.id] || {};
     const card = document.createElement('div');
-    card.className = `provider${active === p.id ? ' active' : ''}`;
-    card.innerHTML = `<div class="name">${p.name}</div>
-      <div class="state">${active === p.id ? '● Đang đồng bộ' : 'Chưa kết nối'}</div>`;
+    card.className = 'setting';
+    card.innerHTML = `<div class="row">${icon('cloud')}<span class="text"><span class="title">${p.name}</span>
+      ${active === p.id ? `<span class="desc state on">${icon('checkmark_circle')}Đang đồng bộ</span>` : '<span class="desc state">Chưa kết nối</span>'}</span></div>
+      <div class="expand provider-fields"></div>`;
+    const head = card.firstElementChild;
+    const fields = card.lastElementChild;
     for (const [key, label] of p.fields) {
       const input = document.createElement('input');
       input.type = key === 'clientSecret' ? 'password' : 'text';
@@ -58,12 +61,12 @@ function renderProviders() {
       input.value = cfg[key] || '';
       input.spellcheck = false;
       input.onchange = () => save({ sync: { clients: { [p.id]: { [key]: input.value.trim() } } } }, $('#sync-msg'));
-      card.appendChild(input);
+      fields.appendChild(input);
     }
     const btn = document.createElement('button');
     if (active === p.id) {
       btn.textContent = 'Ngắt kết nối';
-      btn.className = 'danger';
+      btn.classList.add('danger');
       btn.onclick = async () => {
         await api.disconnect();
         settings = await api.getSettings();
@@ -72,7 +75,7 @@ function renderProviders() {
       };
     } else {
       btn.textContent = 'Đăng nhập & kết nối';
-      btn.className = 'primary';
+      btn.classList.add('primary');
       btn.onclick = async () => {
         msg($('#sync-msg'), `Đang mở trình duyệt để đăng nhập ${p.name}…`);
         btn.disabled = true;
@@ -87,7 +90,7 @@ function renderProviders() {
         renderProviders();
       };
     }
-    card.appendChild(btn);
+    head.appendChild(btn);
     $('#providers').appendChild(card);
   }
 }
@@ -101,7 +104,9 @@ function showStatus(s) {
     error: `Lỗi: ${s.error}`,
   }[s.state];
   el.textContent = text;
-  el.classList.toggle('error', s.state === 'error');
+  const bar = $('#sync-flash');
+  bar.dataset.state = s.state;
+  bar.querySelector('.icon').outerHTML = icon({ idle: 'checkmark_circle', syncing: 'arrow_sync', error: 'error_circle' }[s.state] || 'info');
 }
 
 // Hotkey capture: build an Electron accelerator from the pressed keys.
@@ -177,6 +182,7 @@ $('#clear').onclick = async () => {
 };
 
 api.on('sync:status', showStatus);
+hydrateIcons();
 
 (async () => {
   settings = await api.getSettings();

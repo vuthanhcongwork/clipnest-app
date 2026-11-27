@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('api', {
   clear: invoke('items:clear'),
   reveal: invoke('item:reveal'),
   hide: invoke('panel:hide'),
+  setPreview: invoke('panel:preview'),
   openSettings: invoke('settings:open'),
   getSettings: invoke('settings:get'),
   updateSettings: invoke('settings:update'),
