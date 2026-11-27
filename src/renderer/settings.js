@@ -1,5 +1,5 @@
 const $ = (sel) => document.querySelector(sel);
-const api = window.api;
+// `api` is the global exposed by preload.js.
 
 const PROVIDERS = [
   { id: 'onedrive', name: 'OneDrive', fields: [['clientId', 'Application (client) ID']] },
@@ -28,7 +28,10 @@ async function save(patch, msgEl = $('#general-msg')) {
 function fillGeneral() {
   $('#about').textContent = `Phiên bản ${settings.version}`;
   $('#data-dir').textContent = `Dữ liệu lưu tại ${settings.dataDir}`;
-  $('#hotkey').value = settings.hotkey;
+  $('#hotkey').value = settings.overrideWinV ? 'Win+V' : settings.hotkey;
+  $('#hotkey').disabled = settings.overrideWinV;
+  $('#overrideWinV').checked = settings.overrideWinV;
+  if (settings.hotkeyError) msg($('#general-msg'), settings.hotkeyError, true);
   $('#pasteOnSelect').checked = settings.pasteOnSelect;
   $('#launchAtLogin').checked = settings.launchAtLogin;
   $('#maxItems').value = settings.maxItems;
@@ -121,6 +124,24 @@ $('#hotkey').addEventListener('keydown', (e) => {
   $('#hotkey').value = accel;
   save({ hotkey: accel });
 });
+
+$('#overrideWinV').onchange = async (e) => {
+  const enable = e.target.checked;
+  e.target.disabled = true;
+  msg($('#general-msg'), enable ? 'Đang chuyển Win+V sang Clipboard Sync…' : 'Đang trả Win+V lại cho Windows…');
+  try {
+    const { error, pendingRestart } = await api.setOverrideWinV(enable);
+    settings = await api.getSettings();
+    fillGeneral();
+    if (pendingRestart) msg($('#general-msg'), 'Đã lưu. Thay đổi có hiệu lực sau khi đăng xuất hoặc khởi động lại Explorer.');
+    else if (error) msg($('#general-msg'), error, true);
+    else msg($('#general-msg'), enable ? 'Win+V giờ mở Clipboard Sync.' : `Đã trả Win+V cho Windows. Phím tắt: ${settings.hotkey}`);
+  } catch (err) {
+    e.target.checked = !enable;
+    msg($('#general-msg'), errText(err), true);
+  }
+  e.target.disabled = false;
+};
 
 for (const id of ['pasteOnSelect', 'launchAtLogin']) {
   $(`#${id}`).onchange = (e) => save({ [id]: e.target.checked });

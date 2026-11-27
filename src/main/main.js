@@ -3,15 +3,17 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const {
   app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, clipboard,
-  nativeImage, screen, shell, protocol, net,
+  nativeImage, screen, shell, protocol, net, dialog,
 } = require('electron');
 const win32 = require('./win32');
 const { Settings } = require('./settings');
+const winkey = require('./winkey');
 const { Store } = require('./store');
 const { Watcher } = require('./watcher');
 const { SyncEngine } = require('./sync/engine');
 
 const PANEL_HEIGHT = 340;
+const WIN_V = 'Super+V';
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.png');
 
 if (!app.requestSingleInstanceLock()) {
@@ -31,6 +33,7 @@ let panel;
 let settingsWin;
 let tray;
 let prevWindow = 0;
+let hotkeyError = null;
 
 app.setAppUserModelId('com.vuthanhcong.clipboardsync');
 
@@ -168,9 +171,9 @@ function updateTray() {
     syncing: 'Đồng bộ: đang chạy…',
     error: `Đồng bộ lỗi: ${(s.error || '').slice(0, 60)}`,
   }[s.state];
-  tray.setToolTip(`Clipboard Sync\n${syncLabel}`);
+  tray.setToolTip(`Clipboard Sync — ${hotkeyError ? 'lỗi phím tắt' : hotkeyLabel()}\n${syncLabel}`.slice(0, 127));
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `Mở lịch sử (${settings.get().hotkey})`, click: () => showPanel() },
+    { label: `Mở lịch sử (${hotkeyLabel()})`, click: () => showPanel() },
     {
       label: 'Tạm dừng ghi clipboard',
       type: 'checkbox',
@@ -186,15 +189,65 @@ function updateTray() {
   ]));
 }
 
+function activeHotkey() {
+  return settings.get().overrideWinV ? WIN_V : settings.get().hotkey;
+}
+
+function hotkeyLabel() {
+  return activeHotkey().replace('Super', 'Win').replace('Control', 'Ctrl');
+}
+
 function registerHotkey() {
   globalShortcut.unregisterAll();
-  const accel = settings.get().hotkey;
+  hotkeyError = null;
+  const accel = activeHotkey();
   try {
-    if (!globalShortcut.register(accel, togglePanel)) return `Phím tắt ${accel} đang bị app khác dùng`;
+    if (!globalShortcut.register(accel, togglePanel)) {
+      if (accel === WIN_V) {
+        // Keep the regular hotkey working until Windows lets go of Win+V.
+        globalShortcut.register(settings.get().hotkey, togglePanel);
+        hotkeyError = `Win+V vẫn đang do Windows giữ — cần khởi động lại Explorer (hoặc đăng xuất). Tạm thời dùng ${settings.get().hotkey}`;
+      } else {
+        hotkeyError = `Phím tắt ${hotkeyLabel()} đang bị app khác dùng`;
+      }
+    }
   } catch (err) {
-    return `Phím tắt không hợp lệ: ${err.message}`;
+    hotkeyError = `Phím tắt không hợp lệ: ${err.message}`;
   }
-  return null;
+  if (tray) updateTray();
+  return hotkeyError;
+}
+
+// Explorer takes a few seconds to come back and release the hotkey.
+async function registerHotkeyWithRetry(attempts = 8) {
+  for (let i = 0; i < attempts; i++) {
+    if (!registerHotkey()) return null;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return hotkeyError;
+}
+
+async function setOverrideWinV(enable) {
+  const changed = await winkey.setWinVFreed(enable);
+  settings.update({ overrideWinV: enable });
+  let restarted = false;
+  if (changed) {
+    const { response } = await dialog.showMessageBox(settingsWin && !settingsWin.isDestroyed() ? settingsWin : null, {
+      type: 'question',
+      title: 'Clipboard Sync',
+      message: enable ? 'Dùng Win+V cho Clipboard Sync' : 'Trả Win+V lại cho Windows',
+      detail: 'Windows chỉ áp dụng thay đổi này sau khi khởi động lại Explorer (thanh taskbar và các cửa sổ File Explorer đang mở sẽ đóng rồi mở lại), hoặc sau khi bạn đăng xuất.',
+      buttons: ['Khởi động lại Explorer ngay', 'Để sau'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) {
+      await winkey.restartExplorer();
+      restarted = true;
+    }
+  }
+  const error = restarted || !changed ? await registerHotkeyWithRetry(restarted ? 8 : 1) : registerHotkey();
+  return { error, pendingRestart: changed && !restarted };
 }
 
 function applyLoginItem() {
@@ -279,6 +332,7 @@ ipcMain.handle('settings:open', () => openSettings());
 ipcMain.handle('settings:get', () => ({
   ...settings.get(),
   hasPassphrase: !!settings.getSecret('passphrase'),
+  hotkeyError,
   version: app.getVersion(),
   dataDir: app.getPath('userData'),
 }));
@@ -293,6 +347,8 @@ ipcMain.handle('settings:update', (_e, patch) => {
   updateTray();
   return { error };
 });
+
+ipcMain.handle('settings:winv', (_e, enable) => setOverrideWinV(!!enable));
 
 ipcMain.handle('settings:passphrase', (_e, value) => {
   settings.setSecret('passphrase', value || null);

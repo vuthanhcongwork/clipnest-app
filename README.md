@@ -12,6 +12,16 @@ App lưu lịch sử clipboard cho Windows, xem dạng thẻ cuộn ngang (giố
 - **Riêng tư**: bỏ qua nội dung mà trình quản lý mật khẩu đánh dấu là nhạy cảm, bỏ qua các app trong danh sách loại trừ, có thể tạm dừng ghi từ khay hệ thống.
 - **Đồng bộ cloud**: dữ liệu nằm trong thư mục riêng của app (OneDrive `Apps/…`, Google Drive *appDataFolder* ẩn, Dropbox `Apps/…`). Tuỳ chọn **mã hoá đầu-cuối** AES-256-GCM bằng mật khẩu của bạn. Token đăng nhập được mã hoá bằng DPAPI của Windows.
 
+## Dùng Win+V thay clipboard của Windows
+
+Bật **Cài đặt → Dùng Win+V thay cho clipboard của Windows**. App thêm `V` vào giá trị `DisabledHotkeys` trong `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` (chỉ tài khoản hiện tại, không cần quyền admin), rồi hỏi để khởi động lại Explorer. Sau đó Win+V mở Clipboard Sync. Trong lúc chờ, phím tắt thường (mặc định `Ctrl+Shift+V`) vẫn dùng được. Tắt tuỳ chọn thì `V` được gỡ khỏi giá trị đó, các phím khác bạn đã tắt vẫn giữ nguyên.
+
+## Phiên bản Windows hỗ trợ
+
+- **Windows 10 và Windows 11**, bản 64-bit (x64). Electron 33 không còn chạy trên Windows 7, 8 và 8.1.
+- Tuỳ chọn Win+V áp dụng cho Windows 10 bản 1809 trở lên và Windows 11 (các bản có clipboard history của Windows).
+- Muốn chạy trên máy ARM (Surface Pro X, Snapdragon) hoặc Windows 32-bit thì build thêm `--arm64` / `--ia32`.
+
 ## Chạy
 
 ```bash

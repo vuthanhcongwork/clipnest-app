@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   openSettings: invoke('settings:open'),
   getSettings: invoke('settings:get'),
   updateSettings: invoke('settings:update'),
+  setOverrideWinV: invoke('settings:winv'),
   setPassphrase: invoke('settings:passphrase'),
   syncStatus: invoke('sync:status'),
   syncNow: invoke('sync:now'),

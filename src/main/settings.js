@@ -7,6 +7,7 @@ const { safeStorage } = require('electron');
 
 const DEFAULTS = {
   hotkey: 'Control+Shift+V',
+  overrideWinV: false, // use Win+V instead of hotkey (frees it from Windows)
   maxItems: 500,
   maxFileCopyMB: 20,
   launchAtLogin: true,
