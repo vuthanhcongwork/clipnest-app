@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>Clipboard Sync — Cài đặt</title>
+  <style>
+    :root {
+      --bg: #17171d; --surface: #202028; --surface-2: #2a2a34; --border: rgba(255,255,255,.09);
+      --text: #ececf1; --muted: #9a9aa8; --accent: #4f8cff; --ok: #34c77b; --err: #ff5d5d;
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-size: 13.5px; }
+    main { max-width: 680px; margin: 0 auto; padding: 24px 24px 40px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .sub { color: var(--muted); margin: 0 0 20px; }
+    section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+    h2 { font-size: 15px; margin: 0 0 12px; }
+    .row { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
+    .row label { flex: 1; }
+    .row .hint { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+    input[type=text], input[type=number], input[type=password] {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 7px; height: 32px; padding: 0 10px; font: inherit; outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+    input[type=number] { width: 90px; }
+    input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+    button {
+      height: 32px; padding: 0 14px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger:hover { border-color: var(--err); color: var(--err); }
+    .providers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+    .provider {
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: var(--surface-2);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .provider.active { border-color: var(--ok); }
+    .provider .name { font-weight: 600; font-size: 14px; }
+    .provider .state { color: var(--muted); font-size: 12px; }
+    .provider.active .state { color: var(--ok); }
+    .provider input { width: 100%; height: 28px; font-size: 12px; }
+    .status { padding: 10px 12px; border-radius: 8px; background: var(--surface-2); color: var(--muted); }
+    .status.error { color: var(--err); }
+    .msg { min-height: 18px; color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+    .msg.error { color: var(--err); }
+    .hotkey { width: 200px; text-align: center; cursor: pointer; }
+    code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+    textarea { width: 100%; height: 60px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 8px; font: inherit; resize: vertical; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Cài đặt</h1>
+  <p class="sub" id="about"></p>
+
+  <section>
+    <h2>Chung</h2>
+    <div class="row">
+      <label>Phím tắt mở lịch sử<span class="hint">Bấm vào ô rồi nhấn tổ hợp phím mới</span></label>
+      <input type="text" id="hotkey" class="hotkey" readonly>
+    </div>
+    <div class="row">
+      <label for="pasteOnSelect">Dán ngay khi chọn thẻ<span class="hint">Tắt thì chỉ copy vào clipboard, bạn tự nhấn Ctrl+V</span></label>
+      <input type="checkbox" id="pasteOnSelect">
+    </div>
+    <div class="row">
+      <label for="launchAtLogin">Khởi động cùng Windows</label>
+      <input type="checkbox" id="launchAtLogin">
+    </div>
+    <div class="row">
+      <label for="maxItems">Số mục tối đa<span class="hint">Mục đã ghim không bị tính và không bị xoá</span></label>
+      <input type="number" id="maxItems" min="20" max="5000" step="10">
+    </div>
+    <div class="row">
+      <label for="maxFileCopyMB">Lưu bản sao file khi copy file (MB)<span class="hint">File lớn hơn chỉ lưu đường dẫn; bản sao dùng để dán lại và đồng bộ sang máy khác</span></label>
+      <input type="number" id="maxFileCopyMB" min="0" max="150">
+    </div>
+    <div class="row" style="align-items:flex-start">
+      <label>Bỏ qua các app (mỗi dòng một tên tiến trình, không có .exe)
+        <textarea id="ignoredApps" spellcheck="false"></textarea>
+      </label>
+    </div>
+    <div class="msg" id="general-msg"></div>
+  </section>
+
+  <section>
+    <h2>Đồng bộ cloud</h2>
+    <div class="providers" id="providers"></div>
+    <div class="status" id="sync-status"></div>
+    <div class="row">
+      <label for="intervalMin">Chu kỳ đồng bộ (phút)</label>
+      <input type="number" id="intervalMin" min="1" max="120">
+    </div>
+    <div class="row">
+      <label for="syncFiles">Đồng bộ cả nội dung file đã copy</label>
+      <input type="checkbox" id="syncFiles">
+    </div>
+    <div class="row">
+      <label>Mã hoá đầu-cuối<span class="hint" id="pass-hint">Dùng cùng một mật khẩu trên mọi máy. Không lấy lại được nếu quên.</span></label>
+      <input type="password" id="passphrase" placeholder="Mật khẩu mã hoá" autocomplete="new-password">
+      <button id="save-pass">Lưu</button>
+    </div>
+    <div class="row">
+      <button class="primary" id="sync-now">Đồng bộ ngay</button>
+      <span class="spacer" style="flex:1"></span>
+    </div>
+    <div class="msg" id="sync-msg"></div>
+  </section>
+
+  <section>
+    <h2>Dữ liệu</h2>
+    <div class="row">
+      <label>Xoá toàn bộ lịch sử (giữ lại mục đã ghim)<span class="hint" id="data-dir"></span></label>
+      <button class="danger" id="clear">Xoá lịch sử</button>
+    </div>
+  </section>
+</main>
+<script src="settings.js"></script>
+</body>
+</html>

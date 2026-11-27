@@ -1,0 +1,70 @@
+# Clipboard Sync
+
+App lưu lịch sử clipboard cho Windows, xem dạng thẻ cuộn ngang (giống Paste trên macOS) và đồng bộ qua OneDrive, Google Drive hoặc Dropbox.
+
+## Tính năng
+
+- **Tự lưu khi copy**: văn bản (kèm HTML để dán giữ định dạng), hình ảnh, file/thư mục (lưu đường dẫn + bản sao file ≤ 20 MB, chỉnh được).
+- **Panel cuộn ngang** ở đáy màn hình, mở bằng `Ctrl+Shift+V` (đổi được) hoặc bấm icon ở khay hệ thống.
+  - Mỗi thẻ hiện app nguồn (icon + màu riêng), thời gian, nội dung xem trước; mã màu `#rrggbb` hiện thành ô màu.
+  - Lăn chuột dọc = cuộn ngang. Tìm kiếm (cứ gõ là tìm), lọc theo Văn bản / Hình ảnh / File / Đã ghim.
+  - `Enter` dán vào app đang dùng, `Shift+Enter` dán chữ thuần, `Ctrl+1..9` dán nhanh, `Ctrl+P` ghim, `Del` xoá, chuột phải để có thêm lựa chọn.
+- **Riêng tư**: bỏ qua nội dung mà trình quản lý mật khẩu đánh dấu là nhạy cảm, bỏ qua các app trong danh sách loại trừ, có thể tạm dừng ghi từ khay hệ thống.
+- **Đồng bộ cloud**: dữ liệu nằm trong thư mục riêng của app (OneDrive `Apps/…`, Google Drive *appDataFolder* ẩn, Dropbox `Apps/…`). Tuỳ chọn **mã hoá đầu-cuối** AES-256-GCM bằng mật khẩu của bạn. Token đăng nhập được mã hoá bằng DPAPI của Windows.
+
+## Chạy
+
+```bash
+npm install
+npm start          # chạy bản dev
+npm test           # test logic đồng bộ
+npm run dist       # tạo bộ cài dist/Clipboard Sync Setup x.y.z.exe
+```
+
+Dữ liệu lưu tại `%APPDATA%\Clipboard Sync`.
+
+## Cấu hình đăng nhập cloud
+
+Mỗi dịch vụ cần một "app" đăng ký dưới tài khoản của bạn để lấy Client ID. Làm một lần, rồi dán vào **Cài đặt → Đồng bộ cloud** và bấm **Đăng nhập & kết nối**. App mở trình duyệt để bạn đăng nhập, rồi nhận mã qua `http://127.0.0.1:53682/callback` (hoặc `http://localhost:53682/callback`).
+
+### OneDrive (Microsoft)
+
+1. Vào <https://entra.microsoft.com> → **App registrations** → **New registration**.
+2. *Supported account types*: chọn **Accounts in any organizational directory and personal Microsoft accounts**.
+3. *Redirect URI*: nền tảng **Public client/native (mobile & desktop)**, URI `http://localhost`.
+4. Mở **Authentication** → bật **Allow public client flows** = Yes.
+5. **API permissions** → Microsoft Graph → Delegated → thêm `Files.ReadWrite.AppFolder` và `offline_access`.
+6. Copy **Application (client) ID** vào ô OneDrive.
+
+### Google Drive
+
+1. Vào <https://console.cloud.google.com> → tạo project → **APIs & Services → Library** → bật **Google Drive API**.
+2. **OAuth consent screen**: loại External, thêm scope `.../auth/drive.appdata`, thêm email của bạn vào **Test users** (khi app còn ở chế độ Testing, refresh token hết hạn sau 7 ngày — bấm *Publish app* để bỏ giới hạn này).
+3. **Credentials → Create credentials → OAuth client ID** → loại **Desktop app**.
+4. Copy **Client ID** và **Client secret** vào ô Google Drive (với app desktop, Google coi secret này là không bí mật).
+
+### Dropbox
+
+1. Vào <https://www.dropbox.com/developers/apps> → **Create app** → **Scoped access** → **App folder**.
+2. Tab **Permissions**: tick `files.content.write` và `files.content.read` → Submit.
+3. Tab **Settings** → *Redirect URIs*: thêm `http://127.0.0.1:53682/callback`.
+4. Copy **App key** vào ô Dropbox.
+
+## Cách đồng bộ hoạt động
+
+- `index.json` trên cloud chứa metadata mọi mục; mỗi mục có `updatedAt`, bản mới hơn thắng. Xoá được ghi thành "tombstone" để máy khác cũng xoá theo (giữ 30 ngày).
+- Ảnh, văn bản dài (> 8 KB) và bản sao file được tải lên thành file riêng, chỉ một lần.
+- Đồng bộ chạy 5 giây sau mỗi lần copy và định kỳ (mặc định 2 phút).
+- Bật mã hoá trước lần đồng bộ đầu tiên và dùng cùng mật khẩu trên mọi máy. Quên mật khẩu thì không đọc lại được dữ liệu trên cloud.
+
+## Cấu trúc
+
+```
+src/main/main.js          cửa sổ, khay hệ thống, phím tắt, IPC, dán vào app trước đó
+src/main/win32.js         gọi Win32 qua koffi: số thứ tự clipboard, CF_HDROP, gửi Ctrl+V
+src/main/watcher.js       theo dõi clipboard và ghi nhận nội dung mới
+src/main/store.js         lưu lịch sử (items.json + blobs/ + thumbs/)
+src/main/settings.js      cài đặt + bí mật mã hoá DPAPI
+src/main/sync/            OAuth PKCE, OneDrive / Google Drive / Dropbox, engine đồng bộ
+src/renderer/             giao diện panel và trang cài đặt
+```
