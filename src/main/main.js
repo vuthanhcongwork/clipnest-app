@@ -102,6 +102,7 @@ function createPanel() {
     skipTaskbar: true,
     alwaysOnTop: true,
     hasShadow: false,
+    focusable: false,
     webPreferences: { preload: path.join(__dirname, '..', 'preload.js') },
   });
   panel.setAlwaysOnTop(true, 'pop-up-menu');
@@ -109,6 +110,65 @@ function createPanel() {
   panel.on('blur', () => {
     if (!panel.webContents.isDevToolsOpened()) hidePanel();
   });
+}
+
+// The panel opens without taking focus (like Windows' own Win+V), so the app
+// being typed in keeps its caret and selection and Ctrl+V lands exactly there.
+// While it is open, these keys are taken as hotkeys and forwarded to the panel.
+const NAV_KEYS = {
+  Left: { key: 'ArrowLeft' },
+  Right: { key: 'ArrowRight' },
+  Home: { key: 'Home' },
+  End: { key: 'End' },
+  Enter: { key: 'Enter' },
+  'Shift+Enter': { key: 'Enter', shiftKey: true },
+  Space: { key: ' ' },
+  Escape: { key: 'Escape' },
+  Delete: { key: 'Delete' },
+  Tab: { key: 'Tab' },
+  'Shift+Tab': { key: 'Tab', shiftKey: true },
+  'Control+P': { key: 'p', ctrlKey: true },
+  'Control+C': { key: 'c', ctrlKey: true },
+};
+for (let n = 1; n <= 9; n++) NAV_KEYS[`Control+${n}`] = { key: String(n), ctrlKey: true };
+// Letters and digits start a search, which needs real keyboard focus.
+for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') NAV_KEYS[c] = { key: c.toLowerCase() };
+
+let navKeysOn = false;
+let outsideWatch = null;
+
+function setNavKeys(on) {
+  if (on === navKeysOn) return;
+  navKeysOn = on;
+  for (const [accel, payload] of Object.entries(NAV_KEYS)) {
+    if (!on) globalShortcut.unregister(accel);
+    else globalShortcut.register(accel, () => panel.webContents.send('panel:key', payload));
+  }
+}
+
+// Gives the panel real keyboard focus (for typing a search).
+function activatePanel() {
+  if (!panel.isVisible() || panel.isFocused()) return;
+  setNavKeys(false);
+  panel.setFocusable(true);
+  panel.focus();
+}
+
+// A non-focused panel never gets 'blur', so watch for clicks outside it and
+// for another window coming to the front.
+function watchOutside() {
+  clearInterval(outsideWatch);
+  const own = Number(panel.getNativeWindowHandle().readBigUInt64LE());
+  outsideWatch = setInterval(() => {
+    if (!panel.isVisible()) return clearInterval(outsideWatch);
+    const fg = Number(win32.foregroundWindow());
+    if (fg && fg !== own && fg !== Number(prevWindow)) return hidePanel();
+    if (win32.mouseButtonDown()) {
+      const p = screen.getCursorScreenPoint();
+      const b = panel.getBounds();
+      if (p.x < b.x || p.x >= b.x + b.width || p.y < b.y || p.y >= b.y + b.height) hidePanel();
+    }
+  }, 100);
 }
 
 // Grows the panel window upward to make room for the Space preview, or shrinks it back.
@@ -124,14 +184,18 @@ function showPanel() {
   panelArea = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   setPanelHeight(PANEL_HEIGHT);
   panel.webContents.send('panel:shown');
-  panel.show();
-  panel.focus();
+  panel.showInactive();
+  setNavKeys(true);
+  watchOutside();
 }
 
 function hidePanel() {
   if (panel && panel.isVisible()) {
+    setNavKeys(false);
+    clearInterval(outsideWatch);
     panel.webContents.send('panel:hidden');
     panel.hide();
+    panel.setFocusable(false);
   }
 }
 
@@ -207,6 +271,7 @@ function hotkeyLabel() {
 
 function registerHotkey() {
   globalShortcut.unregisterAll();
+  navKeysOn = false;
   hotkeyError = null;
   const accel = activeHotkey();
   try {
@@ -315,8 +380,12 @@ ipcMain.handle('item:paste', async (_e, id, opts = {}) => {
   writeItem(getItem(id), opts);
   hidePanel();
   if (!settings.get().pasteOnSelect || opts.copyOnly) return;
-  win32.focusWindow(prevWindow);
-  await new Promise((r) => setTimeout(r, 80));
+  // Only refocus when the panel took focus (search); otherwise the target app
+  // never lost it and its selection is still intact.
+  if (Number(win32.foregroundWindow()) !== Number(prevWindow)) {
+    win32.focusWindow(prevWindow);
+    await new Promise((r) => setTimeout(r, 80));
+  }
   win32.sendPaste();
 });
 
@@ -335,6 +404,7 @@ ipcMain.handle('item:reveal', (_e, id) => {
 });
 
 ipcMain.handle('panel:hide', () => hidePanel());
+ipcMain.handle('panel:activate', () => activatePanel());
 ipcMain.handle('panel:preview', (_e, open) => {
   if (!panel.isVisible() || !panelArea) return;
   setPanelHeight(open ? PANEL_HEIGHT + Math.min(560, Math.round(panelArea.height * 0.6)) : PANEL_HEIGHT);

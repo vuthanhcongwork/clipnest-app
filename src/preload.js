@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('api', {
   reveal: invoke('item:reveal'),
   hide: invoke('panel:hide'),
   setPreview: invoke('panel:preview'),
+  activate: invoke('panel:activate'),
   openSettings: invoke('settings:open'),
   getSettings: invoke('settings:get'),
   updateSettings: invoke('settings:update'),
@@ -22,7 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   connect: invoke('sync:connect'),
   disconnect: invoke('sync:disconnect'),
   on: (channel, fn) => {
-    const allowed = ['items:changed', 'sync:status', 'panel:shown', 'panel:hidden'];
+    const allowed = ['items:changed', 'sync:status', 'panel:shown', 'panel:hidden', 'panel:key'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, (_e, payload) => fn(payload));
   },

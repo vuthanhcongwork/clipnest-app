@@ -323,7 +323,7 @@ $('#filters').addEventListener('click', (e) => {
 $('#settings').onclick = () => window.api.openSettings();
 $('#sync').onclick = () => run(window.api.syncNow());
 
-document.addEventListener('keydown', (e) => {
+function handleKey(e) {
   if (!menu.hidden) {
     if (e.key === 'Escape') closeMenu();
     return;
@@ -376,7 +376,26 @@ document.addEventListener('keydown', (e) => {
     // Typing anywhere goes to the search box.
     search.focus();
   }
+}
+
+document.addEventListener('keydown', handleKey);
+
+// Keys pressed while the panel is open without focus arrive as hotkeys.
+window.api.on('panel:key', (k) => {
+  if (/^[a-z0-9]$/.test(k.key) && !k.ctrlKey) {
+    // Start a search: take keyboard focus so the rest can be typed normally.
+    window.api.activate();
+    closeMenu();
+    search.focus();
+    search.value += k.key;
+    search.dispatchEvent(new Event('input'));
+    return;
+  }
+  handleKey({ ...k, preventDefault() {} });
 });
+
+// Clicking the search box gives the panel keyboard focus.
+search.addEventListener('mousedown', () => window.api.activate());
 
 // ---------------------------------------------------------------- sync status
 

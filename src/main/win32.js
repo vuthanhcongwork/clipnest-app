@@ -28,6 +28,7 @@ const GetForegroundWindow = user32.func('intptr_t __stdcall GetForegroundWindow(
 const SetForegroundWindow = user32.func('int __stdcall SetForegroundWindow(intptr_t hWnd)');
 const GetWindowThreadProcessId = user32.func('uint32 __stdcall GetWindowThreadProcessId(intptr_t hWnd, _Out_ uint32 *pid)');
 const keybd_event = user32.func('void __stdcall keybd_event(uint8 vk, uint8 scan, uint32 flags, uintptr_t extra)');
+const GetAsyncKeyState = user32.func('int16 __stdcall GetAsyncKeyState(int vKey)');
 
 const GlobalAlloc = kernel32.func('intptr_t __stdcall GlobalAlloc(uint32 flags, size_t bytes)');
 const GlobalLock = kernel32.func('intptr_t __stdcall GlobalLock(intptr_t hMem)');
@@ -142,6 +143,11 @@ function focusWindow(hwnd) {
   if (hwnd) SetForegroundWindow(hwnd);
 }
 
+// True while the left or right mouse button is held down anywhere on screen.
+function mouseButtonDown() {
+  return (GetAsyncKeyState(0x01) & 0x8000) !== 0 || (GetAsyncKeyState(0x02) & 0x8000) !== 0;
+}
+
 function sendPaste({ shift = false } = {}) {
   keybd_event(VK_CONTROL, 0, 0, 0);
   if (shift) keybd_event(VK_SHIFT, 0, 0, 0);
@@ -161,5 +167,6 @@ module.exports = {
   foregroundWindow,
   processPathOfWindow,
   focusWindow,
+  mouseButtonDown,
   sendPaste,
 };
