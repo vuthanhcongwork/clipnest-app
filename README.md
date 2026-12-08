@@ -37,6 +37,18 @@ Dữ liệu lưu tại `%APPDATA%\Clipboard Sync`.
 
 ## Cấu hình đăng nhập cloud
 
+Đăng nhập luôn qua trình duyệt bằng tài khoản Microsoft / Google / Dropbox của người dùng (SSO). Tài khoản công ty (Microsoft 365, Google Workspace) dùng đúng cổng đăng nhập SSO của công ty; app không bao giờ thấy mật khẩu.
+
+### Client ID dùng chung (đăng nhập một chạm)
+
+Điền Client ID vào [src/main/sync/builtin-clients.js](src/main/sync/builtin-clients.js) rồi build lại: người dùng chỉ cần bấm **Đăng nhập bằng Microsoft / Google / Dropbox**, không phải tự đăng ký app. Ô Client ID riêng vẫn còn trong mục *Dùng Client ID riêng (nâng cao)* và được ưu tiên nếu có nhập. Client ID của app desktop là thông tin công khai (luồng PKCE bảo vệ việc đăng nhập), commit vào repo được. Đăng ký mỗi dịch vụ một lần theo các bước dưới đây, lưu ý:
+
+- **Microsoft**: chọn *personal Microsoft accounts* + *any organizational directory* để cả tài khoản cá nhân lẫn tài khoản công ty đăng nhập được. Một số công ty chặn người dùng tự cấp quyền cho app lạ; khi đó quản trị viên phải *Grant admin consent* một lần.
+- **Google**: ở chế độ *Testing* chỉ tối đa 100 email trong *Test users* đăng nhập được và phải đăng nhập lại sau 7 ngày. Muốn ai cũng dùng được thì *Publish app*; Google có thể yêu cầu xác minh app cho scope `drive.appdata`.
+- **Dropbox**: app mới ở trạng thái *Development* cho tối đa 500 người dùng; muốn hơn thì *Apply for production*.
+
+### Client ID riêng
+
 Mỗi dịch vụ cần một "app" đăng ký dưới tài khoản của bạn để lấy Client ID. Làm một lần, rồi dán vào **Cài đặt → Đồng bộ cloud** và bấm **Đăng nhập & kết nối**. App mở trình duyệt để bạn đăng nhập, rồi nhận mã qua `http://127.0.0.1:53682/callback` (hoặc `http://localhost:53682/callback`).
 
 ### OneDrive (Microsoft)

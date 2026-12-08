@@ -2,9 +2,9 @@ const $ = (sel) => document.querySelector(sel);
 // `api` is the global exposed by preload.js.
 
 const PROVIDERS = [
-  { id: 'onedrive', name: 'OneDrive', fields: [['clientId', 'Application (client) ID']] },
-  { id: 'gdrive', name: 'Google Drive', fields: [['clientId', 'Client ID'], ['clientSecret', 'Client secret']] },
-  { id: 'dropbox', name: 'Dropbox', fields: [['clientId', 'App key']] },
+  { id: 'onedrive', name: 'OneDrive', account: 'Microsoft', fields: [['clientId', 'Application (client) ID']] },
+  { id: 'gdrive', name: 'Google Drive', account: 'Google', fields: [['clientId', 'Client ID'], ['clientSecret', 'Client secret']] },
+  { id: 'dropbox', name: 'Dropbox', account: 'Dropbox', fields: [['clientId', 'App key']] },
 ];
 
 let settings;
@@ -51,9 +51,20 @@ function renderProviders() {
     card.className = 'setting';
     card.innerHTML = `<div class="row">${icon('cloud')}<span class="text"><span class="title">${p.name}</span>
       ${active === p.id ? `<span class="desc state on">${icon('checkmark_circle')}Đang đồng bộ</span>` : '<span class="desc state">Chưa kết nối</span>'}</span></div>
-      <div class="expand provider-fields"></div>`;
+      <div class="expand"><div class="provider-fields"></div></div>`;
     const head = card.firstElementChild;
-    const fields = card.lastElementChild;
+    const fields = card.querySelector('.provider-fields');
+    // With a Client ID shipped in the app, sign-in is one click and the
+    // fields for an own Client ID move under an "advanced" disclosure.
+    const builtin = settings.builtinClients && settings.builtinClients[p.id];
+    if (builtin) {
+      const more = document.createElement('details');
+      more.className = 'own-client';
+      more.open = !!cfg.clientId;
+      more.innerHTML = '<summary>Dùng Client ID riêng (nâng cao)</summary>';
+      fields.replaceWith(more);
+      more.appendChild(fields);
+    }
     for (const [key, label] of p.fields) {
       const input = document.createElement('input');
       input.type = key === 'clientSecret' ? 'password' : 'text';
@@ -74,7 +85,7 @@ function renderProviders() {
         msg($('#sync-msg'), `Đã ngắt ${p.name}. Dữ liệu trên cloud vẫn còn.`);
       };
     } else {
-      btn.textContent = 'Đăng nhập & kết nối';
+      btn.textContent = builtin && !cfg.clientId ? `Đăng nhập bằng ${p.account}` : 'Đăng nhập & kết nối';
       btn.classList.add('primary');
       btn.onclick = async () => {
         msg($('#sync-msg'), `Đang mở trình duyệt để đăng nhập ${p.name}…`);
@@ -98,7 +109,7 @@ function renderProviders() {
 function showStatus(s) {
   const el = $('#sync-status');
   const text = {
-    off: 'Chưa bật đồng bộ. Nhập Client ID của dịch vụ rồi bấm "Đăng nhập & kết nối".',
+    off: 'Chưa bật đồng bộ. Chọn dịch vụ bên dưới và đăng nhập bằng tài khoản của bạn.',
     idle: `Đồng bộ hoạt động${s.lastSync ? ` — lần cuối ${new Date(s.lastSync).toLocaleString('vi-VN')}` : ''}.`,
     syncing: 'Đang đồng bộ…',
     error: `Lỗi: ${s.error}`,

@@ -11,6 +11,7 @@ const winkey = require('./winkey');
 const { Store } = require('./store');
 const { Watcher } = require('./watcher');
 const { SyncEngine } = require('./sync/engine');
+const BUILTIN_CLIENTS = require('./sync/builtin-clients');
 
 const PANEL_HEIGHT = 340;
 const WIN_V = 'Super+V';
@@ -414,6 +415,8 @@ ipcMain.handle('settings:open', () => openSettings());
 ipcMain.handle('settings:get', () => ({
   ...settings.get(),
   hasPassphrase: !!settings.getSecret('passphrase'),
+  // Services that can sign in with one click (a Client ID ships with the app).
+  builtinClients: Object.fromEntries(Object.entries(BUILTIN_CLIENTS).map(([id, c]) => [id, !!c.clientId])),
   hotkeyError,
   version: app.getVersion(),
   dataDir: app.getPath('userData'),

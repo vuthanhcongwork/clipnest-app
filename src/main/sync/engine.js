@@ -11,6 +11,7 @@ const { EventEmitter } = require('events');
 const { nativeImage } = require('electron');
 const { PROVIDERS } = require('./providers');
 const oauth = require('./oauth');
+const BUILTIN_CLIENTS = require('./builtin-clients');
 
 const MAGIC = Buffer.from('CBE1');
 const TOMBSTONE_TTL = 30 * 24 * 3600 * 1000;
@@ -60,7 +61,9 @@ class SyncEngine extends EventEmitter {
 
   oauthConfig(id) {
     const Provider = PROVIDERS[id];
-    const cfg = this.settings.get().sync.clients[id] || {};
+    // A Client ID the user entered wins over the one shipped with the app.
+    const own = this.settings.get().sync.clients[id] || {};
+    const cfg = own.clientId ? own : BUILTIN_CLIENTS[id] || {};
     if (!cfg.clientId) throw new Error(`Chưa nhập Client ID cho ${Provider.label} (xem README)`);
     return Provider.oauth(cfg);
   }
