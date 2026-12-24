@@ -8,13 +8,15 @@ const os = require('os');
 const path = require('path');
 
 const appPath = path.resolve(process.argv[2]);
-const shots = path.join(__dirname, '..', 'dist', 'shots');
+const shots = path.join(__dirname, '..', 'dist', 'shots', path.basename(path.dirname(appPath)));
 fs.mkdirSync(shots, { recursive: true });
-const history = path.join(os.homedir(), 'Library/Application Support/Clipnest/history/items.json');
+const dataDir = path.join(os.homedir(), 'Library/Application Support/Clipnest');
+const history = path.join(dataDir, 'history/items.json');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const osa = (...lines) => execFileSync('osascript', lines.flatMap((l) => ['-e', l]), { timeout: 20000 }).toString().trim();
 const keys = (...lines) => osa('tell application "System Events"', ...lines, 'end tell');
+const editorText = () => keys('get value of text area 1 of scroll area 1 of window 1 of process "TextEdit"');
 const shot = (name) => execFileSync('screencapture', ['-x', path.join(shots, `${name}.png`)]);
 
 async function until(what, fn, ms = 10000) {
@@ -31,6 +33,8 @@ async function until(what, fn, ms = 10000) {
 }
 
 (async () => {
+  if (!process.env.CI) throw new Error('This test deletes Clipnest data; run it only on a CI machine');
+  fs.rmSync(dataDir, { recursive: true, force: true });
   const log = fs.openSync(path.join(shots, 'app.log'), 'w');
   const child = spawn(path.join(appPath, 'Contents/MacOS/Clipnest'), [], { stdio: ['ignore', log, log] });
   let exited = null;
@@ -53,8 +57,7 @@ async function until(what, fn, ms = 10000) {
     const doc = path.join(os.tmpdir(), 'doc.txt');
     fs.writeFileSync(doc, 'AAA BBB CCC');
     execFileSync('open', ['-a', 'TextEdit', doc]);
-    await until('TextEdit in front', () => osa('tell application "TextEdit" to get text of document 1') === 'AAA BBB CCC');
-    osa('tell application "TextEdit" to activate');
+    await until('TextEdit in front', () => editorText() === 'AAA BBB CCC');
     await wait(1500);
     // Select only "BBB".
     keys('key code 126 using command down', 'repeat 4 times', 'key code 124', 'end repeat', 'repeat 3 times', 'key code 124 using shift down', 'end repeat');
@@ -66,7 +69,7 @@ async function until(what, fn, ms = 10000) {
     keys('key code 36');
     await wait(1500);
     shot('3-pasted');
-    const text = osa('tell application "TextEdit" to get text of document 1');
+    const text = editorText();
     assert.strictEqual(text.normalize('NFC'), 'AAA XIN CHÀO CCC');
     assert.strictEqual(front, 'TextEdit');
     console.log('ok: paste replaced only the selection');
@@ -80,6 +83,7 @@ async function until(what, fn, ms = 10000) {
     throw err;
   } finally {
     child.kill();
+    try { execFileSync('pkill', ['-9', 'TextEdit']); } catch { /* not running */ }
     console.log(fs.readFileSync(path.join(shots, 'app.log'), 'utf8'));
   }
 })().catch((err) => {

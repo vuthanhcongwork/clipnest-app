@@ -38,6 +38,13 @@ jobs:
           done
       - name: Test the Apple Silicon app
         run: node test/mac-e2e.js dist/mac-arm64/Clipnest.app
+      - name: Test the Intel app through Rosetta
+        run: |
+          if arch -x86_64 /usr/bin/true; then
+            node test/mac-e2e.js dist/mac/Clipnest.app
+          else
+            echo "::warning::No Rosetta here, the Intel app was not started"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
