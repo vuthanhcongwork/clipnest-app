@@ -40,7 +40,9 @@ async function until(what, fn, ms = 10000) {
   let exited = null;
   child.on('exit', (code, signal) => { exited = `${code} ${signal}`; });
   try {
-    await wait(5000);
+    // The first start under Rosetta translates the whole app and is slow.
+    await until('app started', () => exited || fs.existsSync(path.join(dataDir, 'settings.json')), 90000);
+    await wait(4000);
     assert.strictEqual(exited, null, `app exited: ${exited}`);
     shot('1-first-run');
 

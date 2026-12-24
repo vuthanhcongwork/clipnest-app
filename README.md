@@ -1,6 +1,6 @@
 # Clipnest
 
-App lưu lịch sử clipboard cho Windows, xem dạng thẻ cuộn ngang (giống Paste trên macOS) và đồng bộ qua OneDrive, Google Drive hoặc Dropbox.
+App lưu lịch sử clipboard cho Windows và macOS, xem dạng thẻ cuộn ngang (giống Paste trên macOS) và đồng bộ qua OneDrive, Google Drive hoặc Dropbox.
 
 ## Tính năng
 
@@ -12,11 +12,17 @@ App lưu lịch sử clipboard cho Windows, xem dạng thẻ cuộn ngang (giố
   - Panel mở mà không lấy focus của app đang gõ (giống Win+V của Windows), nên nội dung được chèn đúng chỗ con trỏ hoặc chỉ thay đoạn đang bôi đen.
   - `Enter` dán vào app đang dùng, `Shift+Enter` dán chữ thuần, `Ctrl+1..9` dán nhanh, `Ctrl+P` ghim, `Del` xoá, chuột phải để có thêm lựa chọn.
 - **Riêng tư**: bỏ qua nội dung mà trình quản lý mật khẩu đánh dấu là nhạy cảm, bỏ qua các app trong danh sách loại trừ, có thể tạm dừng ghi từ khay hệ thống.
-- **Đồng bộ cloud**: dữ liệu nằm trong thư mục riêng của app (OneDrive `Apps/…`, Google Drive *appDataFolder* ẩn, Dropbox `Apps/…`). Tuỳ chọn **mã hoá đầu-cuối** AES-256-GCM bằng mật khẩu của bạn. Token đăng nhập được mã hoá bằng DPAPI của Windows.
+- **Đồng bộ cloud**: dữ liệu nằm trong thư mục riêng của app (OneDrive `Apps/…`, Google Drive *appDataFolder* ẩn, Dropbox `Apps/…`). Tuỳ chọn **mã hoá đầu-cuối** AES-256-GCM bằng mật khẩu của bạn. Token đăng nhập được mã hoá bằng DPAPI (Windows) hoặc Keychain (macOS).
 
 ## Dùng Win+V thay clipboard của Windows
 
 Bật **Cài đặt → Dùng Win+V thay cho clipboard của Windows**. App thêm `V` vào giá trị `DisabledHotkeys` trong `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` (chỉ tài khoản hiện tại, không cần quyền admin), rồi hỏi để khởi động lại Explorer. Sau đó Win+V mở Clipnest. Trong lúc chờ, phím tắt thường (mặc định `Ctrl+Shift+V`) vẫn dùng được. Tắt tuỳ chọn thì `V` được gỡ khỏi giá trị đó, các phím khác bạn đã tắt vẫn giữ nguyên.
+
+## Trên macOS
+
+- Mở bằng `Cmd+Shift+V` hoặc icon trên thanh menu. Các phím `Ctrl` ở trên đổi thành `Cmd`, xoá bằng `Cmd+Backspace`.
+- App chưa có chữ ký của Apple nên lần đầu bị chặn: vào **System Settings → Privacy & Security** và bấm **Open Anyway**.
+- Để app tự dán, bật Clipnest trong **Privacy & Security → Accessibility**. Không bật thì app chỉ copy, bạn tự nhấn `Cmd+V`.
 
 ## Phiên bản Windows hỗ trợ
 

@@ -7,9 +7,12 @@ npm install
 npm start          # chạy bản dev
 npm test           # test logic đồng bộ
 npm run dist       # tạo bộ cài dist/Clipnest Setup x.y.z.exe
+npm run dist:mac   # tạo file .dmg, chỉ chạy được trên máy Mac
 ```
 
-Dữ liệu lưu tại `%APPDATA%\Clipboard Sync` (tên cũ của app, giữ lại để không mất lịch sử).
+Dữ liệu lưu tại `%APPDATA%\Clipboard Sync` (tên cũ của app, giữ lại để không mất lịch sử), trên macOS là `~/Library/Application Support/Clipnest`.
+
+Bản macOS được build và test bằng GitHub Actions (`.github/workflows/mac.yml`) khi push lên nhánh `macos`; Client ID lấy từ secret `OAUTH_CLIENTS_JSON`.
 
 ## Cấu hình đăng nhập cloud
 
@@ -72,6 +75,8 @@ Nếu đã nhập Client ID trong một bản app cũ trên máy này, nhấp đ
 ```
 src/main/main.js          cửa sổ, khay hệ thống, phím tắt, IPC, dán vào app trước đó
 src/main/win32.js         gọi Win32 qua koffi: số thứ tự clipboard, CF_HDROP, gửi Ctrl+V
+src/main/mac.js           phần tương đương trên macOS (AppKit, CoreGraphics)
+src/main/native.js        chọn win32.js hoặc mac.js
 src/main/watcher.js       theo dõi clipboard và ghi nhận nội dung mới
 src/main/store.js         lưu lịch sử (items.json + blobs/ + thumbs/)
 src/main/settings.js      cài đặt + bí mật mã hoá DPAPI
