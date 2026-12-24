@@ -1,0 +1,52 @@
+# Builds and tests the Windows installer of the Tauri app.
+name: Tauri Windows build
+on:
+  workflow_dispatch:
+  push:
+    branches: [tauri]
+    paths: ['src-tauri/**', 'src/renderer/**', 'test/windows-e2e.ps1', 'package*.json', '.github/workflows/tauri-windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: tauri-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+          key: tauri-windows-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - run: npm ci --ignore-scripts
+      - name: Add the Client IDs
+        shell: bash
+        env:
+          CLIENTS: ${{ secrets.OAUTH_CLIENTS_JSON }}
+        run: |
+          test -n "$CLIENTS"
+          printf '%s' "$CLIENTS" > src/main/sync/builtin-clients.json
+      - run: cargo test --release --manifest-path src-tauri/Cargo.toml
+      - run: npx tauri build --bundles nsis
+      - name: Copy, open the panel and paste
+        shell: pwsh
+        run: ./test/windows-e2e.ps1 src-tauri/target/release/clipnest.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: dist/shots
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          retention-days: 14

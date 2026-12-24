@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost">
   <title>Clipnest — Cài đặt</title>
   <link rel="stylesheet" href="vendor/fluent.css">
   <style>
@@ -208,6 +208,7 @@
     </div>
   </div>
 </main>
+<script src="tauri-api.js"></script>
 <script src="vendor/icons.js"></script>
 <script src="settings.js"></script>
 </body>

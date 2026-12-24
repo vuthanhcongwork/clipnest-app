@@ -86,3 +86,15 @@ src/renderer/vendor/      token Fluent 2 + Fluent System Icons, tạo bằng `np
 ```
 
 Giao diện theo design system [Fluent 2](https://fluent2.microsoft.design) của Microsoft: token màu, bo góc, bóng đổ lấy từ `@fluentui/tokens`, icon từ `@fluentui/svg-icons`, tự đổi sáng/tối theo Windows.
+
+## Bản Tauri (đang thử trên nhánh `tauri`)
+
+Thay Electron bằng Tauri để app nhỏ hơn. Giao diện vẫn là `src/renderer/`, phần còn lại viết bằng Rust trong `src-tauri/`.
+
+```bash
+npx tauri build            # trên Mac tạo .app, trên Windows tạo bộ cài
+cargo test --manifest-path src-tauri/Cargo.toml
+node test/interop.js       # bản Electron và bản Tauri đọc được dữ liệu đồng bộ của nhau
+```
+
+Bản Windows được build và test bằng GitHub Actions (`.github/workflows/tauri-windows.yml`). Để chạy song song với bản Electron, bản Tauri dùng tên **Clipnest Tauri**, phím `Ctrl+Shift+B` / `Cmd+Shift+B` và thư mục dữ liệu riêng.

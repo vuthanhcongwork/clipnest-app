@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Clipnest Tauri",
+  "version": "0.1.0",
+  "identifier": "com.vuthanhcong.clipnest.tauri",
+  "build": { "frontendDist": "../src/renderer" },
+  "app": {
+    "withGlobalTauri": true,
+    "macOSPrivateApi": true,
+    "security": { "csp": null },
+    "windows": [
+      {
+        "label": "panel",
+        "url": "index.html",
+        "width": 1200,
+        "height": 340,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "resizable": false,
+        "shadow": false
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.icns", "icons/icon.ico", "icons/icon.png"],
+    "macOS": { "signingIdentity": "-", "infoPlist": "Info.plist" }
+  }
+}

@@ -2,6 +2,8 @@ const $ = (sel) => document.querySelector(sel);
 const strip = $('#strip');
 const search = $('#search');
 const IS_MAC = window.api.platform === 'darwin';
+// Where thumbnails and pictures are served from.
+const CLIP = window.api.clip || 'clip://';
 const menu = $('#menu');
 
 let items = [];
@@ -46,14 +48,24 @@ function matches(item, q) {
   return q.split(/\s+/).every((w) => hay.includes(w));
 }
 
+// A copied image file can be shown as a picture where the shell serves it
+// (only the Tauri prototype does so far).
+function isImageFile(item) {
+  return !!window.api.fileImage && item.type === 'files' && item.files.length === 1
+    && /\.(png|jpe?g|gif|webp|bmp|heic|tiff?)$/i.test(item.files[0].name);
+}
+
 function body(item) {
+  if (isImageFile(item)) {
+    return `<div class="card-body media"><img class="thumb" loading="lazy" src="${window.api.fileImage(item.id)}" alt=""></div>`;
+  }
   if (item.type === 'image') {
-    return `<div class="card-body media"><img class="thumb" loading="lazy" src="clip://thumb/${item.id}" alt=""></div>`;
+    return `<div class="card-body media"><img class="thumb" loading="lazy" src="${CLIP}thumb/${item.id}" alt=""></div>`;
   }
   if (item.type === 'files') {
     const [first, ...rest] = item.files;
     return `<div class="card-body"><div class="files">
-      <div class="first"><img src="clip://thumb/${item.id}" alt="">
+      <div class="first"><img src="${CLIP}thumb/${item.id}" alt="">
         <span class="name">${esc(first.name)}</span></div>
       ${rest.length ? `<div class="more">+ ${rest.length} mục khác: ${esc(rest.slice(0, 4).map((f) => f.name).join(', '))}</div>` : ''}
       ${item.device !== deviceId && !item.files.some((f) => f.blob) ? `<div class="missing">${icon('warning')}Chỉ có tên file — nội dung không được đồng bộ</div>` : ''}
@@ -154,8 +166,11 @@ let previewOpen = false;
 let previewToken = 0;
 
 function previewBody(item, token) {
+  if (isImageFile(item)) {
+    return `<div class="preview-body media checker"><img src="${window.api.fileImage(item.id)}" alt=""></div>`;
+  }
   if (item.type === 'image') {
-    const src = item.blobs && item.blobs[0] ? `clip://blob/${item.blobs[0]}` : `clip://thumb/${item.id}`;
+    const src = item.blobs && item.blobs[0] ? `${CLIP}blob/${item.blobs[0]}` : `${CLIP}thumb/${item.id}`;
     const img = `<img src="${src}" alt="">`;
     return `<div class="preview-body media checker">${img}</div>`;
   }
@@ -228,7 +243,7 @@ preview.addEventListener('click', (e) => {
 // A full image may not be on this device yet (synced item): fall back to the thumbnail.
 preview.addEventListener('error', (e) => {
   const img = e.target;
-  if (img.tagName === 'IMG' && !img.src.includes('clip://thumb/')) img.src = img.src.replace(/clip:\/\/blob\/.*/, `clip://thumb/${visible[selected].id}`);
+  if (img.tagName === 'IMG' && !img.src.startsWith(`${CLIP}thumb/`)) img.src = `${CLIP}thumb/${visible[selected].id}`;
 }, true);
 
 // ---------------------------------------------------------------- menu
@@ -321,7 +336,7 @@ $('#filters').addEventListener('click', (e) => {
   strip.scrollLeft = 0;
 });
 
-$('#settings').onclick = () => window.api.openSettings();
+$('#settings').onclick = () => run(window.api.openSettings());
 $('#sync').onclick = () => run(window.api.syncNow());
 
 function handleKey(e) {

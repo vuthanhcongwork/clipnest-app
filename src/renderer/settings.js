@@ -168,7 +168,9 @@ $('#sync-now').onclick = async () => {
 };
 
 $('#clear').onclick = async () => {
-  if (!confirm('Xoá toàn bộ lịch sử chưa ghim? Nếu đang đồng bộ, các máy khác cũng sẽ xoá.')) return;
+  const question = 'Xoá toàn bộ lịch sử chưa ghim? Nếu đang đồng bộ, các máy khác cũng sẽ xoá.';
+  // The Tauri build asks through a native dialog.
+  if (!(api.confirm ? await api.confirm(question) : confirm(question))) return;
   await api.clear();
   msg($('#general-msg'), 'Đã xoá lịch sử.');
 };

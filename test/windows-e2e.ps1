@@ -1,0 +1,92 @@
+# End-to-end check of the Windows app, run by GitHub Actions: records copied
+# text, pictures and files, opens with the hotkey and pastes over only the
+# selected text. It deletes Clipnest's data, so it runs only on a CI machine.
+param([Parameter(Mandatory)] [string] $Exe)
+$ErrorActionPreference = 'Stop'
+if (-not $env:CI) { throw 'Run only on a CI machine' }
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace Native -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr w);'
+
+$data = Join-Path $env:APPDATA 'com.vuthanhcong.clipnest.tauri'
+$history = Join-Path $data 'history/items.json'
+$shots = New-Item -ItemType Directory -Force dist/shots
+Remove-Item -Recurse -Force $data -ErrorAction SilentlyContinue
+# Saved settings mean "not the first run", so no settings window covers the test.
+New-Item -ItemType Directory -Force $data | Out-Null
+Set-Content (Join-Path $data 'settings.json') '{}'
+
+function Pump($ms) {
+  $end = (Get-Date).AddMilliseconds($ms)
+  while ((Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
+}
+function Shot($name) {
+  $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
+  $g = [Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+  $bmp.Save((Join-Path $shots "$name.png")); $g.Dispose(); $bmp.Dispose()
+}
+function Items { if (Test-Path $history) { (Get-Content -Raw $history | ConvertFrom-Json).items } }
+function Until($what, [scriptblock] $test) {
+  foreach ($i in 1..60) { if (& $test) { Write-Host "ok: $what"; return }; Pump 250 }
+  Shot 'error'; throw "Timed out: $what"
+}
+
+$app = Start-Process $Exe -PassThru
+try {
+  Pump 8000
+  if ($app.HasExited) { throw "app exited: $($app.ExitCode)" }
+
+  $file = Join-Path $env:TEMP 'tài liệu.txt'
+  Set-Content $file 'x'
+  $list = New-Object Collections.Specialized.StringCollection
+  [void] $list.Add($file)
+  [Windows.Forms.Clipboard]::SetFileDropList($list)
+  Until 'copied file recorded' { Items | Where-Object { $_.type -eq 'files' -and $_.files[0].name -eq 'tài liệu.txt' } }
+
+  $picture = New-Object Drawing.Bitmap 300, 200
+  $g = [Drawing.Graphics]::FromImage($picture); $g.Clear([Drawing.Color]::Orange); $g.Dispose()
+  [Windows.Forms.Clipboard]::SetImage($picture)
+  Until 'copied picture recorded' { Items | Where-Object { $_.type -eq 'image' -and $_.width -eq 300 } }
+
+  Set-Clipboard 'XIN CHÀO'
+  Until 'copied text recorded' { Items | Where-Object { $_.text -eq 'XIN CHÀO' } }
+
+  $form = New-Object Windows.Forms.Form
+  $form.Text = 'target'; $form.Width = 500; $form.Height = 200
+  $form.StartPosition = 'Manual'; $form.Location = New-Object Drawing.Point 50, 50
+  $box = New-Object Windows.Forms.TextBox
+  $box.Width = 400; $box.HideSelection = $false; $box.Text = 'AAA BBB CCC'
+  $form.Controls.Add($box)
+  $form.Show(); $form.Activate(); [void] [Native.User32]::SetForegroundWindow($form.Handle)
+  Pump 1500
+  $box.Focus() | Out-Null; $box.Select(4, 3); Pump 500
+  if ([Native.User32]::GetForegroundWindow() -ne $form.Handle) { Shot 'error'; throw 'test window is not in front' }
+
+  [Windows.Forms.SendKeys]::SendWait('^+b'); Pump 3000
+  Shot '1-panel'
+  $front = [Native.User32]::GetForegroundWindow()
+  Write-Host "test window still in front with the panel open: $($front -eq $form.Handle)"
+  [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Pump 3000
+  Shot '2-pasted'
+  if ($box.Text -ne 'AAA XIN CHÀO CCC') { throw "paste gave: $($box.Text)" }
+  if ($front -ne $form.Handle) { throw 'the panel took the focus' }
+  Write-Host 'ok: paste replaced only the selection'
+
+  # Preview of the picture, the second card.
+  [Windows.Forms.SendKeys]::SendWait('^+b'); Pump 2000
+  [Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Pump 800
+  [Windows.Forms.SendKeys]::SendWait(' '); Pump 2500
+  Shot '3-preview'
+  [Windows.Forms.SendKeys]::SendWait('{ESC}'); Pump 500
+  [Windows.Forms.SendKeys]::SendWait('{ESC}'); Pump 1000
+  Shot '4-closed'
+  $form.Close()
+
+  # Starting it again opens the settings of the running app.
+  Start-Process $Exe; Pump 6000
+  Shot '5-settings'
+  if ($app.HasExited) { throw "app exited: $($app.ExitCode)" }
+} finally {
+  if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
+}
