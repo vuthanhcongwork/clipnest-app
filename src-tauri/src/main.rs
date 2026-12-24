@@ -251,10 +251,7 @@ fn changed(app: &AppHandle) {
 }
 
 fn capture(app: &AppHandle, icons: &Mutex<HashMap<String, Value>>) {
-    let Some(content) = native::read_clipboard() else {
-        eprintln!("clipboard holds nothing to record");
-        return;
-    };
+    let Some(content) = native::read_clipboard() else { return };
     let source = native::app_path(native::foreground()).map_or(Value::Null, |path| {
         let name = std::path::Path::new(&path).file_stem()
             .map(|n| n.to_string_lossy().into_owned())
@@ -291,6 +288,7 @@ fn watch(app: AppHandle) {
     std::thread::spawn(move || {
         let icons = std::sync::Arc::new(Mutex::new(HashMap::new()));
         let mut last = native::sequence_number();
+        eprintln!("watching the clipboard"); // test/windows-e2e.ps1 waits for this
         loop {
             std::thread::sleep(Duration::from_millis(400));
             let seq = native::sequence_number();
@@ -298,7 +296,6 @@ fn watch(app: AppHandle) {
                 continue;
             }
             last = seq;
-            eprintln!("clipboard changed: {seq}");
             let shared = app.state::<Shared>();
             if shared.paused.load(Ordering::SeqCst) || seq == shared.ignore_seq.load(Ordering::SeqCst) {
                 continue;

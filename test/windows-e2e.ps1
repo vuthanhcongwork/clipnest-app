@@ -40,7 +40,9 @@ function Until($what, [scriptblock] $test) {
 $log = Join-Path $shots 'app.log'
 $app = Start-Process $Exe -PassThru -RedirectStandardError $log
 try {
-  Pump 8000
+  # A first start can be slow; anything copied before this is not recorded.
+  Until 'app is watching the clipboard' { Select-String -Quiet -SimpleMatch 'watching the clipboard' $log }
+  Pump 3000
   if ($app.HasExited) { throw "app exited: $($app.ExitCode)" }
 
   $file = Join-Path $env:TEMP 'tài liệu.txt'
