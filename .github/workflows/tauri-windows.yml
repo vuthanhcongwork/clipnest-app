@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -36,6 +36,13 @@ jobs:
           printf '%s' "$CLIENTS" > src/main/sync/builtin-clients.json
       - run: cargo test --release --manifest-path src-tauri/Cargo.toml
       - run: npx tauri build --bundles nsis
+      # Saved before the end-to-end test, so a failing test keeps the build.
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+          key: tauri-windows-${{ hashFiles('src-tauri/Cargo.lock') }}
       - name: Copy, open the panel and paste
         shell: pwsh
         run: ./test/windows-e2e.ps1 src-tauri/target/release/clipnest.exe

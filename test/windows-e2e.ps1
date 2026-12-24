@@ -29,10 +29,16 @@ function Shot($name) {
 function Items { if (Test-Path $history) { (Get-Content -Raw $history | ConvertFrom-Json).items } }
 function Until($what, [scriptblock] $test) {
   foreach ($i in 1..60) { if (& $test) { Write-Host "ok: $what"; return }; Pump 250 }
-  Shot 'error'; throw "Timed out: $what"
+  Shot 'error'
+  Write-Host "app running: $(-not $app.HasExited) $(if ($app.HasExited) { $app.ExitCode })"
+  Write-Host "data: $((Get-ChildItem -Recurse -Name $data -ErrorAction SilentlyContinue) -join ', ')"
+  Write-Host "history: $(if (Test-Path $history) { Get-Content -Raw $history })"
+  Write-Host "log: $(Get-Content -Raw $log -ErrorAction SilentlyContinue)"
+  throw "Timed out: $what"
 }
 
-$app = Start-Process $Exe -PassThru
+$log = Join-Path $shots 'app.log'
+$app = Start-Process $Exe -PassThru -RedirectStandardError $log
 try {
   Pump 8000
   if ($app.HasExited) { throw "app exited: $($app.ExitCode)" }
