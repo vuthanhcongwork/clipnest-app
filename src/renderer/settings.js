@@ -7,6 +7,8 @@ const PROVIDERS = [
   { id: 'dropbox', name: 'Dropbox', account: 'Dropbox' },
 ];
 
+const IS_MAC = api.platform === 'darwin';
+
 let settings;
 let signInAttempt = 0;
 
@@ -107,9 +109,9 @@ $('#hotkey').addEventListener('keydown', (e) => {
   if (e.ctrlKey) mods.push('Control');
   if (e.altKey) mods.push('Alt');
   if (e.shiftKey) mods.push('Shift');
-  if (e.metaKey) mods.push('Super');
+  if (e.metaKey) mods.push(IS_MAC ? 'Command' : 'Super');
   if (!mods.length) {
-    msg($('#general-msg'), 'Phím tắt cần ít nhất một phím Ctrl / Alt / Shift / Win', true);
+    msg($('#general-msg'), `Phím tắt cần ít nhất một phím ${IS_MAC ? 'Cmd / Control / Option / Shift' : 'Ctrl / Alt / Shift / Win'}`, true);
     return;
   }
   let key = e.code.replace(/^Key/, '').replace(/^Digit/, '');
@@ -173,6 +175,10 @@ $('#clear').onclick = async () => {
 
 api.on('sync:status', showStatus);
 hydrateIcons();
+if (IS_MAC) {
+  document.querySelectorAll('[data-mac]').forEach((el) => { el.textContent = el.dataset.mac; });
+  $('#overrideWinV').closest('.setting').style.display = 'none';
+}
 
 (async () => {
   settings = await api.getSettings();

@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { clipboard, app } = require('electron');
-const win32 = require('./win32');
+const native = require('./native');
 const { hashOf } = require('./store');
 
 const POLL_MS = 400;
@@ -13,7 +13,7 @@ class Watcher {
   constructor(store, getSettings) {
     this.store = store;
     this.getSettings = getSettings;
-    this.lastSeq = win32.sequenceNumber();
+    this.lastSeq = native.sequenceNumber();
     this.ignoreSeq = null;
     this.paused = false;
     this.iconCache = new Map();
@@ -29,12 +29,12 @@ class Watcher {
 
   // Called after the app itself writes to the clipboard so it is not recaptured.
   skipCurrent() {
-    this.ignoreSeq = win32.sequenceNumber();
+    this.ignoreSeq = native.sequenceNumber();
     this.lastSeq = this.ignoreSeq;
   }
 
   async tick() {
-    const seq = win32.sequenceNumber();
+    const seq = native.sequenceNumber();
     if (seq === this.lastSeq) return;
     this.lastSeq = seq;
     if (this.paused || seq === this.ignoreSeq) return;
@@ -48,7 +48,7 @@ class Watcher {
   }
 
   async source() {
-    const exe = win32.processPathOfWindow(win32.foregroundWindow());
+    const exe = native.processPathOfWindow(native.foregroundWindow());
     if (!exe) return null;
     const settings = this.getSettings();
     const name = path.basename(exe, path.extname(exe));
@@ -65,13 +65,13 @@ class Watcher {
   }
 
   async capture() {
-    if (win32.isPrivateContent()) return;
+    if (native.isPrivateContent()) return;
     const source = await this.source();
     if (source && source.ignored) return;
     const settings = this.getSettings();
 
-    if (win32.hasFiles()) {
-      const paths = win32.readFileList();
+    if (native.hasFiles()) {
+      const paths = native.readFileList();
       if (!paths.length) return;
       const limit = settings.maxFileCopyMB * 1024 * 1024;
       let budget = limit;
@@ -86,7 +86,7 @@ class Watcher {
       });
       let thumbPng = null;
       try {
-        thumbPng = (await app.getFileIcon(paths[0], { size: 'large' })).toPNG();
+        thumbPng = (await app.getFileIcon(paths[0], { size: process.platform === 'darwin' ? 'normal' : 'large' })).toPNG();
       } catch { /* no icon */ }
       this.store.add({ type: 'files', hash: hashOf('files', paths.join('|')), files, thumbPng, source });
       return;

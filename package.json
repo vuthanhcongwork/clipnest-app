@@ -9,6 +9,7 @@
     "test": "node test/sync.test.js",
     "icon": "node scripts/make-icon.js",
     "dist": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac --publish never",
     "import-clients": "node scripts/import-clients.js",
     "fluent": "node scripts/build-fluent.js"
   },
@@ -35,6 +36,24 @@
     "asarUnpack": [
       "node_modules/koffi/**"
     ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon-mac.png",
+      "identity": null,
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "afterPack": "scripts/sign-mac.js",
     "win": {
       "target": "nsis",
       "signAndEditExecutable": false,

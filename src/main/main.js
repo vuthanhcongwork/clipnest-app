@@ -3,22 +3,23 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const {
   app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, clipboard,
-  nativeImage, screen, shell, protocol, net, dialog, nativeTheme,
+  nativeImage, screen, shell, protocol, net, dialog, nativeTheme, systemPreferences,
 } = require('electron');
-const win32 = require('./win32');
+const native = require('./native');
 const { Settings } = require('./settings');
 const winkey = require('./winkey');
 const { Store } = require('./store');
 const { Watcher } = require('./watcher');
 const { SyncEngine } = require('./sync/engine');
 
+const IS_MAC = process.platform === 'darwin';
 const PANEL_HEIGHT = 340;
 const WIN_V = 'Super+V';
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.png');
 
 // The app used to be called "Clipboard Sync"; keep its data folder so history,
-// settings and sign-ins survive the rename.
-app.setPath('userData', path.join(app.getPath('appData'), 'Clipboard Sync'));
+// settings and sign-ins survive the rename. The macOS version never had it.
+if (!IS_MAC) app.setPath('userData', path.join(app.getPath('appData'), 'Clipboard Sync'));
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -44,6 +45,7 @@ app.setAppUserModelId('com.vuthanhcong.clipboardsync');
 
 app.whenReady().then(() => {
   const dataDir = app.getPath('userData');
+  const firstRun = !fs.existsSync(path.join(dataDir, 'settings.json'));
   settings = new Settings(dataDir);
   store = new Store(path.join(dataDir, 'history'), settings.get().deviceId);
   watcher = new Watcher(store, () => settings.get());
@@ -77,9 +79,16 @@ app.whenReady().then(() => {
     broadcast('sync:status', status);
     updateTray();
   });
+
+  // Only a small menu bar icon shows on macOS, so greet new users with settings.
+  if (IS_MAC && firstRun) openSettings();
 });
 
 app.on('second-instance', () => showPanel());
+// Opening the app again from Finder or Launchpad on macOS.
+app.on('activate', () => {
+  if (settings && !panel.isVisible()) openSettings();
+});
 app.on('window-all-closed', (e) => e.preventDefault());
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
@@ -106,10 +115,13 @@ function createPanel() {
     skipTaskbar: true,
     alwaysOnTop: true,
     hasShadow: false,
-    focusable: false,
+    // A macOS panel takes the keyboard without activating this app, so the app
+    // being typed in stays in front. Windows has no such thing: see NAV_KEYS.
+    ...(IS_MAC ? { type: 'panel' } : { focusable: false }),
     webPreferences: { preload: path.join(__dirname, '..', 'preload.js') },
   });
   panel.setAlwaysOnTop(true, 'pop-up-menu');
+  if (IS_MAC) panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   panel.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   panel.on('blur', () => {
     if (!panel.webContents.isDevToolsOpened()) hidePanel();
@@ -154,7 +166,7 @@ function setNavKeys(on) {
 function activatePanel() {
   if (!panel.isVisible() || panel.isFocused()) return;
   setNavKeys(false);
-  panel.setFocusable(true);
+  if (!IS_MAC) panel.setFocusable(true);
   panel.focus();
 }
 
@@ -165,9 +177,9 @@ function watchOutside() {
   const own = Number(panel.getNativeWindowHandle().readBigUInt64LE());
   outsideWatch = setInterval(() => {
     if (!panel.isVisible()) return clearInterval(outsideWatch);
-    const fg = Number(win32.foregroundWindow());
+    const fg = Number(native.foregroundWindow());
     if (fg && fg !== own && fg !== Number(prevWindow)) return hidePanel();
-    if (win32.mouseButtonDown()) {
+    if (native.mouseButtonDown()) {
       const p = screen.getCursorScreenPoint();
       const b = panel.getBounds();
       if (p.x < b.x || p.x >= b.x + b.width || p.y < b.y || p.y >= b.y + b.height) hidePanel();
@@ -184,10 +196,14 @@ function setPanelHeight(h) {
 
 function showPanel() {
   if (panel.isVisible()) return;
-  prevWindow = win32.foregroundWindow();
+  prevWindow = native.foregroundWindow();
   panelArea = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   setPanelHeight(PANEL_HEIGHT);
   panel.webContents.send('panel:shown');
+  if (IS_MAC) {
+    panel.show();
+    return;
+  }
   panel.showInactive();
   setNavKeys(true);
   watchOutside();
@@ -199,7 +215,7 @@ function hidePanel() {
     clearInterval(outsideWatch);
     panel.webContents.send('panel:hidden');
     panel.hide();
-    panel.setFocusable(false);
+    if (!IS_MAC) panel.setFocusable(false);
   }
 }
 
@@ -213,6 +229,7 @@ function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) {
     settingsWin.show();
     settingsWin.focus();
+    if (IS_MAC) app.focus({ steal: true });
     return;
   }
   settingsWin = new BrowserWindow({
@@ -226,15 +243,20 @@ function openSettings() {
     webPreferences: { preload: path.join(__dirname, '..', 'preload.js') },
   });
   settingsWin.loadFile(path.join(__dirname, '..', 'renderer', 'settings.html'));
+  if (IS_MAC) app.focus({ steal: true });
 }
 
 function trayImage() {
-  return nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
+  const icon = nativeImage.createFromPath(ICON);
+  const small = icon.resize({ width: 16, height: 16 });
+  if (IS_MAC) small.addRepresentation({ scaleFactor: 2, buffer: icon.resize({ width: 32, height: 32 }).toPNG() });
+  return small;
 }
 
 function createTray() {
   tray = new Tray(trayImage());
-  tray.on('click', () => togglePanel());
+  // On macOS a click opens the menu instead.
+  if (!IS_MAC) tray.on('click', () => togglePanel());
   updateTray();
 }
 
@@ -266,11 +288,11 @@ function updateTray() {
 }
 
 function activeHotkey() {
-  return settings.get().overrideWinV ? WIN_V : settings.get().hotkey;
+  return settings.get().overrideWinV && !IS_MAC ? WIN_V : settings.get().hotkey;
 }
 
 function hotkeyLabel() {
-  return activeHotkey().replace('Super', 'Win').replace('Control', 'Ctrl');
+  return activeHotkey().replace('Super', 'Win').replace('Control', 'Ctrl').replace('Command', 'Cmd');
 }
 
 function registerHotkey() {
@@ -359,7 +381,7 @@ function writeItem(item, { plain = false } = {}) {
       })
       .filter(Boolean);
     if (!paths.length) throw new Error('Các file này không còn tồn tại trên máy');
-    win32.writeFileList(paths);
+    native.writeFileList(paths);
   }
   watcher.skipCurrent();
   store.update(item.id, { copiedAt: Date.now() });
@@ -384,13 +406,17 @@ ipcMain.handle('item:paste', async (_e, id, opts = {}) => {
   writeItem(getItem(id), opts);
   hidePanel();
   if (!settings.get().pasteOnSelect || opts.copyOnly) return;
+  // macOS drops simulated keys until the user allows them; this shows its prompt.
+  if (IS_MAC && !systemPreferences.isTrustedAccessibilityClient(true)) return;
   // Only refocus when the panel took focus (search); otherwise the target app
   // never lost it and its selection is still intact.
-  if (Number(win32.foregroundWindow()) !== Number(prevWindow)) {
-    win32.focusWindow(prevWindow);
+  if (Number(native.foregroundWindow()) !== Number(prevWindow)) {
+    native.focusWindow(prevWindow);
     await new Promise((r) => setTimeout(r, 80));
   }
-  win32.sendPaste();
+  // The keyboard returns to the app in front once the panel is gone.
+  if (IS_MAC) await new Promise((r) => setTimeout(r, 120));
+  native.sendPaste();
 });
 
 ipcMain.handle('item:pin', (_e, id, pinned) => store.update(id, { pinned }));

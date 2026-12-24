@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('api', {
+  platform: process.platform,
   list: invoke('items:list'),
   fullText: invoke('item:fulltext'),
   paste: invoke('item:paste'),

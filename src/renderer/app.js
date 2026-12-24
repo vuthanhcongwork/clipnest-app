@@ -1,6 +1,7 @@
 const $ = (sel) => document.querySelector(sel);
 const strip = $('#strip');
 const search = $('#search');
+const IS_MAC = window.api.platform === 'darwin';
 const menu = $('#menu');
 
 let items = [];
@@ -330,6 +331,7 @@ function handleKey(e) {
   }
   const item = visible[selected];
   const inSearch = document.activeElement === search;
+  const mod = IS_MAC ? e.metaKey : e.ctrlKey;
   if (e.key === ' ' && !(inSearch && search.value)) {
     // Space toggles the preview, unless it is being typed into the search box.
     e.preventDefault();
@@ -360,19 +362,19 @@ function handleKey(e) {
   } else if (e.key === 'Enter') {
     e.preventDefault();
     paste(item, { plain: e.shiftKey });
-  } else if (e.ctrlKey && /^[1-9]$/.test(e.key)) {
+  } else if (mod && /^[1-9]$/.test(e.key)) {
     e.preventDefault();
     paste(visible[Number(e.key) - 1]);
-  } else if (e.ctrlKey && e.key.toLowerCase() === 'c' && !search.selectionEnd) {
+  } else if (mod && e.key.toLowerCase() === 'c' && !search.selectionEnd) {
     e.preventDefault();
     paste(item, { copyOnly: true });
-  } else if (e.ctrlKey && e.key.toLowerCase() === 'p') {
+  } else if (mod && e.key.toLowerCase() === 'p') {
     e.preventDefault();
     if (item) run(window.api.pin(item.id, !item.pinned));
-  } else if (e.key === 'Delete' && item && !(inSearch && search.value)) {
+  } else if ((e.key === 'Delete' || (mod && e.key === 'Backspace')) && item && !(inSearch && search.value)) {
     e.preventDefault();
     run(window.api.remove(item.id));
-  } else if (!inSearch && e.key.length === 1 && !e.ctrlKey && !e.altKey) {
+  } else if (!inSearch && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
     // Typing anywhere goes to the search box.
     search.focus();
   }
@@ -435,6 +437,9 @@ window.api.on('panel:shown', async () => {
 });
 
 hydrateIcons();
+if (IS_MAC) {
+  document.querySelectorAll('[data-mac]').forEach((el) => { el.textContent = el.dataset.mac; });
+}
 
 (async () => {
   deviceId = (await window.api.getSettings()).deviceId;

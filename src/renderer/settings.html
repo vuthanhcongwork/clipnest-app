@@ -141,12 +141,12 @@
     </div>
     <div class="setting row">
       <i data-icon="checkmark_circle"></i>
-      <label class="text" for="pasteOnSelect"><span class="title">Dán ngay khi chọn thẻ</span><span class="desc">Tắt thì chỉ copy vào clipboard, bạn tự nhấn Ctrl+V</span></label>
+      <label class="text" for="pasteOnSelect"><span class="title">Dán ngay khi chọn thẻ</span><span class="desc">Tắt thì chỉ copy vào clipboard, bạn tự nhấn <span data-mac="Cmd+V">Ctrl+V</span></span></label>
       <label class="switch"><input type="checkbox" id="pasteOnSelect" role="switch"></label>
     </div>
     <div class="setting row">
       <i data-icon="rocket"></i>
-      <label class="text" for="launchAtLogin"><span class="title">Khởi động cùng Windows</span></label>
+      <label class="text" for="launchAtLogin"><span class="title" data-mac="Mở khi đăng nhập máy Mac">Khởi động cùng Windows</span></label>
       <label class="switch"><input type="checkbox" id="launchAtLogin" role="switch"></label>
     </div>
     <div class="setting row">
@@ -162,7 +162,7 @@
     <div class="setting">
       <div class="row">
         <i data-icon="apps"></i>
-        <label class="text" for="ignoredApps"><span class="title">Bỏ qua các app</span><span class="desc">Mỗi dòng một tên tiến trình, không có <code>.exe</code></span></label>
+        <label class="text" for="ignoredApps"><span class="title">Bỏ qua các app</span><span class="desc" data-mac="Mỗi dòng một tên app, không có .app">Mỗi dòng một tên tiến trình, không có <code>.exe</code></span></label>
       </div>
       <div class="expand"><textarea id="ignoredApps" spellcheck="false"></textarea></div>
     </div>

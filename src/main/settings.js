@@ -1,18 +1,18 @@
 // App settings in settings.json; OAuth tokens and the sync passphrase are
-// encrypted with Windows DPAPI through Electron's safeStorage.
+// encrypted through Electron's safeStorage (Windows DPAPI, macOS Keychain).
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { safeStorage } = require('electron');
 
 const DEFAULTS = {
-  hotkey: 'Control+Shift+V',
+  hotkey: process.platform === 'darwin' ? 'Command+Shift+V' : 'Control+Shift+V',
   overrideWinV: false, // use Win+V instead of hotkey (frees it from Windows)
   maxItems: 500,
   maxFileCopyMB: 20,
   launchAtLogin: true,
   pasteOnSelect: true,
-  ignoredApps: ['KeePass', 'KeePassXC', '1Password', 'Bitwarden'],
+  ignoredApps: ['KeePass', 'KeePassXC', '1Password', 'Bitwarden', 'Passwords'],
   sync: {
     provider: null, // 'onedrive' | 'gdrive' | 'dropbox'
     intervalMin: 2,
