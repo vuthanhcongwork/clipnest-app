@@ -2,12 +2,13 @@ const $ = (sel) => document.querySelector(sel);
 // `api` is the global exposed by preload.js.
 
 const PROVIDERS = [
-  { id: 'onedrive', name: 'OneDrive', account: 'Microsoft', fields: [['clientId', 'Application (client) ID']] },
-  { id: 'gdrive', name: 'Google Drive', account: 'Google', fields: [['clientId', 'Client ID'], ['clientSecret', 'Client secret']] },
-  { id: 'dropbox', name: 'Dropbox', account: 'Dropbox', fields: [['clientId', 'App key']] },
+  { id: 'onedrive', name: 'OneDrive', account: 'Microsoft' },
+  { id: 'gdrive', name: 'Google Drive', account: 'Google' },
+  { id: 'dropbox', name: 'Dropbox', account: 'Dropbox' },
 ];
 
 let settings;
+let signInAttempt = 0;
 
 function errText(err) {
   return String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -42,68 +43,46 @@ function fillGeneral() {
   $('#passphrase').placeholder = settings.hasPassphrase ? '•••••••• (đã đặt — để trống để tắt)' : 'Mật khẩu mã hoá';
 }
 
+// Two states: connected shows only that service with a disconnect button,
+// otherwise every service this build can sign in to.
 function renderProviders() {
-  const active = settings.sync.provider;
-  $('#providers').innerHTML = '';
-  for (const p of PROVIDERS) {
-    const cfg = settings.sync.clients[p.id] || {};
-    const card = document.createElement('div');
-    card.className = 'setting';
-    card.innerHTML = `<div class="row">${icon('cloud')}<span class="text"><span class="title">${p.name}</span>
-      ${active === p.id ? `<span class="desc state on">${icon('checkmark_circle')}Đang đồng bộ</span>` : '<span class="desc state">Chưa kết nối</span>'}</span></div>
-      <div class="expand"><div class="provider-fields"></div></div>`;
-    const head = card.firstElementChild;
-    const fields = card.querySelector('.provider-fields');
-    // With a Client ID shipped in the app, sign-in is one click and the
-    // fields for an own Client ID move under an "advanced" disclosure.
-    const builtin = settings.builtinClients && settings.builtinClients[p.id];
-    if (builtin) {
-      const more = document.createElement('details');
-      more.className = 'own-client';
-      more.open = !!cfg.clientId;
-      more.innerHTML = '<summary>Dùng Client ID riêng (nâng cao)</summary>';
-      fields.replaceWith(more);
-      more.appendChild(fields);
-    }
-    for (const [key, label] of p.fields) {
-      const input = document.createElement('input');
-      input.type = key === 'clientSecret' ? 'password' : 'text';
-      input.placeholder = label;
-      input.value = cfg[key] || '';
-      input.spellcheck = false;
-      input.onchange = () => save({ sync: { clients: { [p.id]: { [key]: input.value.trim() } } } }, $('#sync-msg'));
-      fields.appendChild(input);
-    }
+  const active = PROVIDERS.find((p) => p.id === settings.sync.provider);
+  const shown = active ? [active] : PROVIDERS.filter((p) => settings.connectable.includes(p.id));
+  $('#providers').innerHTML = shown.length ? '' : '<div class="setting row">Bản cài này chưa hỗ trợ dịch vụ đồng bộ nào.</div>';
+  for (const p of shown) {
+    const row = document.createElement('div');
+    row.className = 'setting row';
+    row.innerHTML = `${icon('cloud')}<span class="text"><span class="title">${p.name}</span>
+      ${active ? `<span class="desc state on">${icon('checkmark_circle')}Đã kết nối</span>` : '<span class="desc state">Chưa kết nối</span>'}</span>`;
     const btn = document.createElement('button');
-    if (active === p.id) {
-      btn.textContent = 'Ngắt kết nối';
-      btn.classList.add('danger');
-      btn.onclick = async () => {
-        await api.disconnect();
-        settings = await api.getSettings();
-        renderProviders();
-        msg($('#sync-msg'), `Đã ngắt ${p.name}. Dữ liệu trên cloud vẫn còn.`);
-      };
-    } else {
-      btn.textContent = builtin && !cfg.clientId ? `Đăng nhập bằng ${p.account}` : 'Đăng nhập & kết nối';
-      btn.classList.add('primary');
-      btn.onclick = async () => {
-        msg($('#sync-msg'), `Đang mở trình duyệt để đăng nhập ${p.name}…`);
-        btn.disabled = true;
-        try {
-          await api.connect(p.id);
-          msg($('#sync-msg'), `Đã kết nối ${p.name}.`);
-        } catch (err) {
-          msg($('#sync-msg'), errText(err), true);
-        }
-        btn.disabled = false;
-        settings = await api.getSettings();
-        renderProviders();
-      };
-    }
-    head.appendChild(btn);
-    $('#providers').appendChild(card);
+    btn.textContent = active ? 'Bỏ kết nối' : `Đăng nhập bằng ${p.account}`;
+    btn.classList.add(active ? 'danger' : 'primary');
+    btn.onclick = () => (active ? disconnect(p) : connect(p));
+    row.appendChild(btn);
+    $('#providers').appendChild(row);
   }
+}
+
+async function disconnect(p) {
+  await api.disconnect();
+  settings = await api.getSettings();
+  renderProviders();
+  msg($('#sync-msg'), `Đã bỏ kết nối ${p.name}. Dữ liệu trên cloud vẫn còn.`);
+}
+
+async function connect(p) {
+  // The button stays clickable: pressing again opens a fresh sign-in page.
+  const attempt = ++signInAttempt;
+  msg($('#sync-msg'), `Đang chờ bạn đăng nhập ${p.name} trong trình duyệt… Lỡ đóng tab thì bấm lại nút đăng nhập.`);
+  try {
+    await api.connect(p.id);
+    msg($('#sync-msg'), `Đã kết nối ${p.name}.`);
+  } catch (err) {
+    if (attempt !== signInAttempt) return; // replaced by a newer attempt
+    msg($('#sync-msg'), errText(err), true);
+  }
+  settings = await api.getSettings();
+  renderProviders();
 }
 
 function showStatus(s) {
@@ -144,14 +123,14 @@ $('#hotkey').addEventListener('keydown', (e) => {
 $('#overrideWinV').onchange = async (e) => {
   const enable = e.target.checked;
   e.target.disabled = true;
-  msg($('#general-msg'), enable ? 'Đang chuyển Win+V sang Clipboard Sync…' : 'Đang trả Win+V lại cho Windows…');
+  msg($('#general-msg'), enable ? 'Đang chuyển Win+V sang Clipnest…' : 'Đang trả Win+V lại cho Windows…');
   try {
     const { error, pendingRestart } = await api.setOverrideWinV(enable);
     settings = await api.getSettings();
     fillGeneral();
     if (pendingRestart) msg($('#general-msg'), 'Đã lưu. Thay đổi có hiệu lực sau khi đăng xuất hoặc khởi động lại Explorer.');
     else if (error) msg($('#general-msg'), error, true);
-    else msg($('#general-msg'), enable ? 'Win+V giờ mở Clipboard Sync.' : `Đã trả Win+V cho Windows. Phím tắt: ${settings.hotkey}`);
+    else msg($('#general-msg'), enable ? 'Win+V giờ mở Clipnest.' : `Đã trả Win+V cho Windows. Phím tắt: ${settings.hotkey}`);
   } catch (err) {
     e.target.checked = !enable;
     msg($('#general-msg'), errText(err), true);

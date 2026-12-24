@@ -59,12 +59,20 @@ class SyncEngine extends EventEmitter {
     this.debounce = setTimeout(() => this.sync(), delay);
   }
 
+  // A Client ID saved in settings by an older version wins over the shipped one.
+  clientOf(id) {
+    const own = this.settings.get().sync.clients[id] || {};
+    return own.clientId ? own : BUILTIN_CLIENTS[id] || {};
+  }
+
+  hasClient(id) {
+    return !!this.clientOf(id).clientId;
+  }
+
   oauthConfig(id) {
     const Provider = PROVIDERS[id];
-    // A Client ID the user entered wins over the one shipped with the app.
-    const own = this.settings.get().sync.clients[id] || {};
-    const cfg = own.clientId ? own : BUILTIN_CLIENTS[id] || {};
-    if (!cfg.clientId) throw new Error(`Chưa nhập Client ID cho ${Provider.label} (xem README)`);
+    const cfg = this.clientOf(id);
+    if (!cfg.clientId) throw new Error(`Bản cài này chưa hỗ trợ ${Provider.label}`);
     return Provider.oauth(cfg);
   }
 

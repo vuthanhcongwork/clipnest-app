@@ -11,11 +11,14 @@ const winkey = require('./winkey');
 const { Store } = require('./store');
 const { Watcher } = require('./watcher');
 const { SyncEngine } = require('./sync/engine');
-const BUILTIN_CLIENTS = require('./sync/builtin-clients');
 
 const PANEL_HEIGHT = 340;
 const WIN_V = 'Super+V';
 const ICON = path.join(__dirname, '..', '..', 'build', 'icon.png');
+
+// The app used to be called "Clipboard Sync"; keep its data folder so history,
+// settings and sign-ins survive the rename.
+app.setPath('userData', path.join(app.getPath('appData'), 'Clipboard Sync'));
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -215,7 +218,7 @@ function openSettings() {
   settingsWin = new BrowserWindow({
     width: 760,
     height: 720,
-    title: 'Clipboard Sync — Cài đặt',
+    title: 'Clipnest — Cài đặt',
     icon: ICON,
     autoHideMenuBar: true,
     // Primer bgColor-default for the current Windows theme.
@@ -244,7 +247,7 @@ function updateTray() {
     syncing: 'Đồng bộ: đang chạy…',
     error: `Đồng bộ lỗi: ${(s.error || '').slice(0, 60)}`,
   }[s.state];
-  tray.setToolTip(`Clipboard Sync — ${hotkeyError ? 'lỗi phím tắt' : hotkeyLabel()}\n${syncLabel}`.slice(0, 127));
+  tray.setToolTip(`Clipnest — ${hotkeyError ? 'lỗi phím tắt' : hotkeyLabel()}\n${syncLabel}`.slice(0, 127));
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: `Mở lịch sử (${hotkeyLabel()})`, click: () => showPanel() },
     {
@@ -308,8 +311,8 @@ async function setOverrideWinV(enable) {
   if (changed) {
     const { response } = await dialog.showMessageBox(settingsWin && !settingsWin.isDestroyed() ? settingsWin : null, {
       type: 'question',
-      title: 'Clipboard Sync',
-      message: enable ? 'Dùng Win+V cho Clipboard Sync' : 'Trả Win+V lại cho Windows',
+      title: 'Clipnest',
+      message: enable ? 'Dùng Win+V cho Clipnest' : 'Trả Win+V lại cho Windows',
       detail: 'Windows chỉ áp dụng thay đổi này sau khi khởi động lại Explorer (thanh taskbar và các cửa sổ File Explorer đang mở sẽ đóng rồi mở lại), hoặc sau khi bạn đăng xuất.',
       buttons: ['Khởi động lại Explorer ngay', 'Để sau'],
       defaultId: 0,
@@ -415,8 +418,8 @@ ipcMain.handle('settings:open', () => openSettings());
 ipcMain.handle('settings:get', () => ({
   ...settings.get(),
   hasPassphrase: !!settings.getSecret('passphrase'),
-  // Services that can sign in with one click (a Client ID ships with the app).
-  builtinClients: Object.fromEntries(Object.entries(BUILTIN_CLIENTS).map(([id, c]) => [id, !!c.clientId])),
+  // Services that have a Client ID, either shipped with the app or saved by an older version.
+  connectable: Object.keys(settings.get().sync.clients).filter((id) => sync.hasClient(id)),
   hotkeyError,
   version: app.getVersion(),
   dataDir: app.getPath('userData'),

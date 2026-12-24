@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
-  <title>Clipboard Sync — Cài đặt</title>
+  <title>Clipnest — Cài đặt</title>
   <link rel="stylesheet" href="vendor/fluent.css">
   <style>
     /* Windows 11 Settings layout built on Fluent 2 tokens. */
@@ -100,10 +100,6 @@
     button.danger { color: var(--colorStatusDangerForeground1); }
 
     /* Provider rows */
-    .own-client summary { cursor: pointer; color: var(--colorNeutralForeground2); font-size: var(--fontSizeBase200); }
-    .own-client[open] summary { margin-bottom: 8px; }
-    .provider-fields { display: flex; gap: 8px; }
-    .provider-fields input { flex: 1; min-width: 0; }
     .row .desc.state { display: flex; align-items: center; gap: 4px; }
     .state.on { color: var(--colorStatusSuccessForeground1); }
 
@@ -140,7 +136,7 @@
     </div>
     <div class="setting row">
       <i data-icon="clipboard_paste"></i>
-      <label class="text" for="overrideWinV"><span class="title">Dùng Win+V thay cho clipboard của Windows</span><span class="desc">Tắt phím Win+V của Windows (chỉ cho tài khoản này) để mở Clipboard Sync. Tắt tuỳ chọn là trả lại như cũ.</span></label>
+      <label class="text" for="overrideWinV"><span class="title">Dùng Win+V thay cho clipboard của Windows</span><span class="desc">Tắt phím Win+V của Windows (chỉ cho tài khoản này) để mở Clipnest. Tắt tuỳ chọn là trả lại như cũ.</span></label>
       <label class="switch"><input type="checkbox" id="overrideWinV" role="switch"></label>
     </div>
     <div class="setting row">

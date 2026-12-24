@@ -5,10 +5,20 @@ const crypto = require('crypto');
 const { shell } = require('electron');
 
 const PORT = 53682;
-const TIMEOUT_MS = 5 * 60 * 1000;
+const TIMEOUT_MS = 15 * 60 * 1000;
+
+// Browsers may request the callback again (retry, reload, back button), so the
+// server keeps repeating the result for a while instead of refusing them.
+const LINGER_MS = 10 * 60 * 1000;
+
+let closePrevious = null; // stops the previous sign-in and frees the port
 
 function base64url(buf) {
   return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 function page(title, body) {
@@ -18,53 +28,85 @@ function page(title, body) {
 }
 
 // provider: { authUrl, tokenUrl, clientId, clientSecret?, scope?, redirectHost, extraAuthParams? }
-function authorize(provider) {
+async function authorize(provider) {
+  // Signing in again replaces an attempt left waiting in some browser tab.
+  if (closePrevious) await closePrevious();
+
   const verifier = base64url(crypto.randomBytes(32));
   const challenge = base64url(crypto.createHash('sha256').update(verifier).digest());
   const state = base64url(crypto.randomBytes(16));
   const redirectUri = `http://${provider.redirectHost}:${PORT}/callback`;
 
   return new Promise((resolve, reject) => {
+    let reply = null; // promise of the result page, set by the first valid callback
+
     const server = http.createServer(async (req, res) => {
       const url = new URL(req.url, redirectUri);
       if (url.pathname !== '/callback') {
         res.writeHead(404).end();
         return;
       }
-      const error = url.searchParams.get('error');
-      const code = url.searchParams.get('code');
-      if (error || !code || url.searchParams.get('state') !== state) {
-        res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(page('Đăng nhập thất bại', error || 'Phản hồi không hợp lệ'));
-        finish(new Error(error || 'Invalid OAuth response'));
-        return;
+      let result;
+      if (url.searchParams.get('state') !== state) {
+        // A tab from an earlier attempt: keep waiting for the current one.
+        result = [400, 'Trang đăng nhập đã cũ', 'Hãy đóng tab này và dùng tab đăng nhập mới nhất, hoặc bấm đăng nhập lại trong Clipnest.'];
+      } else {
+        // The code works only once, so repeated requests share one exchange.
+        reply = reply || complete(url.searchParams);
+        result = await reply;
       }
+      const [status, title, body] = result;
+      res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'close' });
+      res.end(page(title, body));
+    });
+
+    async function complete(params) {
       try {
+        const code = params.get('code');
+        if (!code) throw new Error(params.get('error') || 'Phản hồi không hợp lệ');
         const tokens = await exchange(provider, {
           grant_type: 'authorization_code',
           code,
           redirect_uri: redirectUri,
           code_verifier: verifier,
         });
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(page('Đã kết nối', 'Bạn có thể đóng tab này và quay lại Clipboard Sync.'));
         finish(null, tokens);
+        return [200, 'Đã kết nối', 'Bạn có thể đóng tab này và quay lại Clipnest.'];
       } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(page('Đăng nhập thất bại', err.message));
         finish(err);
+        return [400, 'Đăng nhập thất bại', escapeHtml(err.message)];
       }
-    });
+    }
 
-    const timer = setTimeout(() => finish(new Error('Hết thời gian chờ đăng nhập')), TIMEOUT_MS);
+    let timer = setTimeout(() => {
+      finish(new Error('Hết thời gian chờ đăng nhập'));
+      close();
+    }, TIMEOUT_MS);
+
     function finish(err, tokens) {
       clearTimeout(timer);
-      server.close();
+      timer = setTimeout(close, LINGER_MS);
       if (err) reject(err);
       else resolve(tokens);
     }
+    function close() {
+      clearTimeout(timer);
+      if (closePrevious === replace) closePrevious = null;
+      return new Promise((done) => {
+        server.close(done);
+        server.closeAllConnections();
+      });
+    }
+    function replace() {
+      finish(new Error('Đã huỷ vì có lần đăng nhập mới')); // no effect once settled
+      return close();
+    }
+    closePrevious = replace;
 
-    server.on('error', (err) => finish(err));
+    server.on('error', (err) => {
+      finish(err);
+      close();
+    });
     server.listen(PORT, '127.0.0.1', () => {
       const params = new URLSearchParams({
         client_id: provider.clientId,

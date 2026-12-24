@@ -1,6 +1,6 @@
 {
   "name": "app_clipboard_sync",
-  "productName": "Clipboard Sync",
+  "productName": "Clipnest",
   "version": "0.1.0",
   "description": "Clipboard history for Windows with horizontal card view and cloud sync (OneDrive, Google Drive, Dropbox)",
   "main": "src/main/main.js",
@@ -9,6 +9,7 @@
     "test": "node test/sync.test.js",
     "icon": "node scripts/make-icon.js",
     "dist": "electron-builder --win nsis",
+    "import-clients": "node scripts/import-clients.js",
     "fluent": "node scripts/build-fluent.js"
   },
   "author": "vuthanhcongwork",
@@ -25,7 +26,7 @@
   },
   "build": {
     "appId": "com.vuthanhcong.clipboardsync",
-    "productName": "Clipboard Sync",
+    "productName": "Clipnest",
     "files": [
       "src/**/*",
       "build/icon.png",

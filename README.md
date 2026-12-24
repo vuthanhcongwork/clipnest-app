@@ -1,4 +1,4 @@
-# Clipboard Sync
+# Clipnest
 
 App lưu lịch sử clipboard cho Windows, xem dạng thẻ cuộn ngang (giống Paste trên macOS) và đồng bộ qua OneDrive, Google Drive hoặc Dropbox.
 
@@ -16,7 +16,7 @@ App lưu lịch sử clipboard cho Windows, xem dạng thẻ cuộn ngang (giố
 
 ## Dùng Win+V thay clipboard của Windows
 
-Bật **Cài đặt → Dùng Win+V thay cho clipboard của Windows**. App thêm `V` vào giá trị `DisabledHotkeys` trong `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` (chỉ tài khoản hiện tại, không cần quyền admin), rồi hỏi để khởi động lại Explorer. Sau đó Win+V mở Clipboard Sync. Trong lúc chờ, phím tắt thường (mặc định `Ctrl+Shift+V`) vẫn dùng được. Tắt tuỳ chọn thì `V` được gỡ khỏi giá trị đó, các phím khác bạn đã tắt vẫn giữ nguyên.
+Bật **Cài đặt → Dùng Win+V thay cho clipboard của Windows**. App thêm `V` vào giá trị `DisabledHotkeys` trong `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` (chỉ tài khoản hiện tại, không cần quyền admin), rồi hỏi để khởi động lại Explorer. Sau đó Win+V mở Clipnest. Trong lúc chờ, phím tắt thường (mặc định `Ctrl+Shift+V`) vẫn dùng được. Tắt tuỳ chọn thì `V` được gỡ khỏi giá trị đó, các phím khác bạn đã tắt vẫn giữ nguyên.
 
 ## Phiên bản Windows hỗ trợ
 
@@ -30,26 +30,36 @@ Bật **Cài đặt → Dùng Win+V thay cho clipboard của Windows**. App thê
 npm install
 npm start          # chạy bản dev
 npm test           # test logic đồng bộ
-npm run dist       # tạo bộ cài dist/Clipboard Sync Setup x.y.z.exe
+npm run dist       # tạo bộ cài dist/Clipnest Setup x.y.z.exe
 ```
 
-Dữ liệu lưu tại `%APPDATA%\Clipboard Sync`.
+Dữ liệu lưu tại `%APPDATA%\Clipboard Sync` (tên cũ của app, giữ lại để không mất lịch sử).
 
 ## Cấu hình đăng nhập cloud
 
 Đăng nhập luôn qua trình duyệt bằng tài khoản Microsoft / Google / Dropbox của người dùng (SSO). Tài khoản công ty (Microsoft 365, Google Workspace) dùng đúng cổng đăng nhập SSO của công ty; app không bao giờ thấy mật khẩu.
 
-### Client ID dùng chung (đăng nhập một chạm)
+Trong **Cài đặt → Đồng bộ cloud**, khi chưa kết nối app hiện nút **Đăng nhập bằng …** cho từng dịch vụ; kết nối xong chỉ còn dịch vụ đó và nút **Bỏ kết nối**. App nhận mã đăng nhập qua `http://127.0.0.1:53682/callback` (hoặc `http://localhost:53682/callback`).
 
-Điền Client ID vào [src/main/sync/builtin-clients.js](src/main/sync/builtin-clients.js) rồi build lại: người dùng chỉ cần bấm **Đăng nhập bằng Microsoft / Google / Dropbox**, không phải tự đăng ký app. Ô Client ID riêng vẫn còn trong mục *Dùng Client ID riêng (nâng cao)* và được ưu tiên nếu có nhập. Client ID của app desktop là thông tin công khai (luồng PKCE bảo vệ việc đăng nhập), commit vào repo được. Đăng ký mỗi dịch vụ một lần theo các bước dưới đây, lưu ý:
+### Client ID đi kèm bộ cài
 
-- **Microsoft**: chọn *personal Microsoft accounts* + *any organizational directory* để cả tài khoản cá nhân lẫn tài khoản công ty đăng nhập được. Một số công ty chặn người dùng tự cấp quyền cho app lạ; khi đó quản trị viên phải *Grant admin consent* một lần.
-- **Google**: ở chế độ *Testing* chỉ tối đa 100 email trong *Test users* đăng nhập được và phải đăng nhập lại sau 7 ngày. Muốn ai cũng dùng được thì *Publish app*; Google có thể yêu cầu xác minh app cho scope `drive.appdata`.
+Người dùng không phải nhập Client ID: mã nằm trong `src/main/sync/builtin-clients.json` và được đóng vào bộ cài. File này không commit lên git. Dịch vụ nào chưa có Client ID thì không hiện trong Cài đặt.
+
+```json
+{
+  "gdrive": { "clientId": "…", "clientSecret": "…" },
+  "onedrive": { "clientId": "…" },
+  "dropbox": { "clientId": "…" }
+}
+```
+
+Nếu đã nhập Client ID trong một bản app cũ trên máy này, nhấp đúp `build-installer.cmd` để lấy mã từ đó và build luôn bộ cài (hoặc chạy `npm run import-clients` rồi `npm run dist`).
+
+Đăng ký mỗi dịch vụ một lần theo các bước dưới đây, lưu ý:
+
+- **Microsoft**: một số công ty chặn người dùng tự cấp quyền cho app lạ; khi đó quản trị viên phải *Grant admin consent* một lần.
+- **Google**: ở chế độ *Testing* chỉ email trong *Test users* đăng nhập được và phải đăng nhập lại sau 7 ngày. *Publish app* để bỏ giới hạn này; trang *Branding* cần trang chủ và chính sách quyền riêng tư (thư mục `site/`, đăng tại <https://vuthanhcongwork.github.io/clipnest/>).
 - **Dropbox**: app mới ở trạng thái *Development* cho tối đa 500 người dùng; muốn hơn thì *Apply for production*.
-
-### Client ID riêng
-
-Mỗi dịch vụ cần một "app" đăng ký dưới tài khoản của bạn để lấy Client ID. Làm một lần, rồi dán vào **Cài đặt → Đồng bộ cloud** và bấm **Đăng nhập & kết nối**. App mở trình duyệt để bạn đăng nhập, rồi nhận mã qua `http://127.0.0.1:53682/callback` (hoặc `http://localhost:53682/callback`).
 
 ### OneDrive (Microsoft)
 
@@ -58,21 +68,21 @@ Mỗi dịch vụ cần một "app" đăng ký dưới tài khoản của bạn 
 3. *Redirect URI*: nền tảng **Public client/native (mobile & desktop)**, URI `http://localhost`.
 4. Mở **Authentication** → bật **Allow public client flows** = Yes.
 5. **API permissions** → Microsoft Graph → Delegated → thêm `Files.ReadWrite.AppFolder` và `offline_access`.
-6. Copy **Application (client) ID** vào ô OneDrive.
+6. Copy **Application (client) ID** vào `onedrive.clientId`.
 
 ### Google Drive
 
 1. Vào <https://console.cloud.google.com> → tạo project → **APIs & Services → Library** → bật **Google Drive API**.
 2. **OAuth consent screen**: loại External, thêm scope `.../auth/drive.appdata`, thêm email của bạn vào **Test users** (khi app còn ở chế độ Testing, refresh token hết hạn sau 7 ngày — bấm *Publish app* để bỏ giới hạn này).
 3. **Credentials → Create credentials → OAuth client ID** → loại **Desktop app**.
-4. Copy **Client ID** và **Client secret** vào ô Google Drive (với app desktop, Google coi secret này là không bí mật).
+4. Copy **Client ID** và **Client secret** vào `gdrive`.
 
 ### Dropbox
 
 1. Vào <https://www.dropbox.com/developers/apps> → **Create app** → **Scoped access** → **App folder**.
 2. Tab **Permissions**: tick `files.content.write` và `files.content.read` → Submit.
 3. Tab **Settings** → *Redirect URIs*: thêm `http://127.0.0.1:53682/callback`.
-4. Copy **App key** vào ô Dropbox.
+4. Copy **App key** vào `dropbox.clientId`.
 
 ## Cách đồng bộ hoạt động
 
