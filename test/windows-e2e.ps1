@@ -29,9 +29,9 @@ function Shot($name) {
   $bmp.Save((Join-Path $shots "$name.png")); $g.Dispose(); $bmp.Dispose()
 }
 # Counts pixels of one colour in a screenshot, to see that something is drawn.
-function Pixels($name, $red, $green, $blue) {
+function Pixels($name, $red, $green, $blue, $bottom = 100000) {
   $bmp = [Drawing.Bitmap]::FromFile((Join-Path $shots "$name.png")); $n = 0
-  for ($x = 0; $x -lt $bmp.Width; $x += 4) { for ($y = 0; $y -lt $bmp.Height; $y += 4) {
+  for ($x = 0; $x -lt $bmp.Width; $x += 4) { for ($y = 0; $y -lt [Math]::Min($bmp.Height, $bottom); $y += 4) {
     $c = $bmp.GetPixel($x, $y); if ([Math]::Abs($c.R - $red) + [Math]::Abs($c.G - $green) + [Math]::Abs($c.B - $blue) -lt 30) { $n++ }
   } }
   $bmp.Dispose(); $n
@@ -127,11 +127,11 @@ try {
   [Native.User32]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Pump 60
   [Native.User32]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Pump 6000
   Shot '5-settings-button'
-  # The switches that are on are drawn in this blue. A blank page gives about 30
-  # pixels from the desktop, a drawn one about 200.
-  $switches = Pixels '5-settings-button' 15 108 189
-  Write-Host "settings switches drawn: $switches"
-  if ($switches -lt 100) { throw 'the settings page is blank' }
+  # The light grey behind the settings; a page that did not load is white. The
+  # taskbar has nearly the same grey, so it is left out.
+  $page = Pixels '5-settings-button' 245 245 245 $area.Bottom
+  Write-Host "settings page drawn: $page"
+  if ($page -lt 3500) { throw 'the settings page is blank' }
   Set-Clipboard 'SAU KHI MỞ CÀI ĐẶT'
   Until 'still recording with settings open' { Items | Where-Object { $_.text -eq 'SAU KHI MỞ CÀI ĐẶT' } }
 
