@@ -5,7 +5,7 @@ param([Parameter(Mandatory)] [string] $Exe)
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'Run only on a CI machine' }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -Namespace Native -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr w);'
+Add-Type -Namespace Native -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr w); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, System.UIntPtr e);'
 
 $data = Join-Path $env:APPDATA 'com.vuthanhcong.clipnest.tauri'
 $history = Join-Path $data 'history/items.json'
@@ -28,14 +28,15 @@ function Shot($name) {
   $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
   $bmp.Save((Join-Path $shots "$name.png")); $g.Dispose(); $bmp.Dispose()
 }
-# Counts pixels of the copied picture's colour, to see that it is really drawn.
-function OrangePixels($name) {
+# Counts pixels of one colour in a screenshot, to see that something is drawn.
+function Pixels($name, $red, $green, $blue) {
   $bmp = [Drawing.Bitmap]::FromFile((Join-Path $shots "$name.png")); $n = 0
   for ($x = 0; $x -lt $bmp.Width; $x += 4) { for ($y = 0; $y -lt $bmp.Height; $y += 4) {
-    $c = $bmp.GetPixel($x, $y); if ($c.R -gt 245 -and [Math]::Abs($c.G - 165) -lt 12 -and $c.B -lt 25) { $n++ }
+    $c = $bmp.GetPixel($x, $y); if ([Math]::Abs($c.R - $red) + [Math]::Abs($c.G - $green) + [Math]::Abs($c.B - $blue) -lt 30) { $n++ }
   } }
   $bmp.Dispose(); $n
 }
+function OrangePixels($name) { Pixels $name 255 165 0 }
 function Items { if (Test-Path $history) { (Get-Content -Raw $history | ConvertFrom-Json).items } }
 function Until($what, [scriptblock] $test) {
   foreach ($i in 1..60) { if (& $test) { Write-Host "ok: $what"; return }; Pump 250 }
@@ -106,9 +107,23 @@ try {
   Shot '4-closed'
   $form.Close()
 
+  # The settings button of the panel, near its top right corner.
+  [Windows.Forms.SendKeys]::SendWait('^+v'); Pump 2000
+  $area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  [void] [Native.User32]::SetCursorPos($area.Right - 41, $area.Bottom - 303); Pump 300
+  [Native.User32]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Pump 60
+  [Native.User32]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Pump 6000
+  Shot '5-settings-button'
+  # The switches that are on are drawn in this blue.
+  $switches = Pixels '5-settings-button' 15 108 189
+  Write-Host "settings switches drawn: $switches"
+  if ($switches -lt 15) { throw 'the settings page is blank' }
+  Set-Clipboard 'SAU KHI MỞ CÀI ĐẶT'
+  Until 'still recording with settings open' { Items | Where-Object { $_.text -eq 'SAU KHI MỞ CÀI ĐẶT' } }
+
   # Starting it again opens the settings of the running app.
   Start-Process $Exe; Pump 6000
-  Shot '5-settings'
+  Shot '6-settings-again'
   if ($app.HasExited) { throw "app exited: $($app.ExitCode)" }
 } finally {
   if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
