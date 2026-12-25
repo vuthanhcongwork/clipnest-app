@@ -772,22 +772,33 @@ fn image_type(path: &str) -> Option<&'static str> {
     })
 }
 
+// Splits a request into its kind and name. macOS asks for clip://thumb/<id>; on
+// Windows http://clip.localhost/thumb/<id> arrives as clip://localhost/thumb/<id>.
+fn resource(uri: &tauri::http::Uri) -> Option<(&str, &str)> {
+    let path = uri.path().trim_start_matches('/');
+    let (kind, name) = match uri.host() {
+        Some("localhost" | "clip.localhost") => path.split_once('/')?,
+        host => (host?, path),
+    };
+    safe_name(name).then_some((kind, name))
+}
+
+#[test]
+fn reads_picture_addresses_of_both_systems() {
+    for address in ["clip://thumb/a", "clip://localhost/thumb/a", "http://clip.localhost/thumb/a"] {
+        assert_eq!(resource(&address.parse().unwrap()), Some(("thumb", "a")), "{address}");
+    }
+    assert_eq!(resource(&"clip://localhost/blob/../a".parse().unwrap()), None);
+}
+
 // clip://thumb/<id> serves thumbnails, clip://blob/<key> full images and
 // clip://file/<id> the picture of a copied image file.
 fn serve(app: &AppHandle, uri: &tauri::http::Uri) -> Option<(&'static str, Vec<u8>)> {
-    let path = uri.path().trim_start_matches('/');
-    // clip://thumb/<id> on macOS, http://clip.localhost/thumb/<id> on Windows.
-    let (host, name) = match uri.host() {
-        Some("clip.localhost") => path.split_once('/')?,
-        host => (host?, path),
-    };
-    if !safe_name(name) {
-        return None;
-    }
+    let (kind, name) = resource(uri)?;
     let shared = app.state::<Shared>();
     let (file, kind) = {
         let store = shared.store.lock().unwrap();
-        match host {
+        match kind {
             "thumb" => (store.thumb(name), "image/png"),
             "blob" => (store.blob(name), "image/png"),
             // Only what is recorded for this item can be read, and only an image.

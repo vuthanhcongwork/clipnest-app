@@ -28,6 +28,14 @@ function Shot($name) {
   $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
   $bmp.Save((Join-Path $shots "$name.png")); $g.Dispose(); $bmp.Dispose()
 }
+# Counts pixels of the copied picture's colour, to see that it is really drawn.
+function OrangePixels($name) {
+  $bmp = [Drawing.Bitmap]::FromFile((Join-Path $shots "$name.png")); $n = 0
+  for ($x = 0; $x -lt $bmp.Width; $x += 4) { for ($y = 0; $y -lt $bmp.Height; $y += 4) {
+    $c = $bmp.GetPixel($x, $y); if ($c.R -gt 245 -and [Math]::Abs($c.G - 165) -lt 12 -and $c.B -lt 25) { $n++ }
+  } }
+  $bmp.Dispose(); $n
+}
 function Items { if (Test-Path $history) { (Get-Content -Raw $history | ConvertFrom-Json).items } }
 function Until($what, [scriptblock] $test) {
   foreach ($i in 1..60) { if (& $test) { Write-Host "ok: $what"; return }; Pump 250 }
@@ -77,6 +85,7 @@ try {
 
   [Windows.Forms.SendKeys]::SendWait('^+v'); Pump 3000
   Shot '1-panel'
+  if ((OrangePixels '1-panel') -lt 200) { throw 'the picture is not shown on its card' }
   $front = [Native.User32]::GetForegroundWindow()
   Write-Host "test window still in front with the panel open: $($front -eq $form.Handle)"
   [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Pump 3000
@@ -90,6 +99,8 @@ try {
   [Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Pump 800
   [Windows.Forms.SendKeys]::SendWait(' '); Pump 2500
   Shot '3-preview'
+  if ((OrangePixels '3-preview') -lt 1000) { throw 'the picture is not shown in the preview' }
+  Write-Host 'ok: picture shown on the card and in the preview'
   [Windows.Forms.SendKeys]::SendWait('{ESC}'); Pump 500
   [Windows.Forms.SendKeys]::SendWait('{ESC}'); Pump 1000
   Shot '4-closed'
