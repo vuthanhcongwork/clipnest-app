@@ -1,68 +1,20 @@
 {
-  "name": "app_clipboard_sync",
-  "productName": "Clipnest",
-  "version": "0.1.0",
-  "description": "Clipboard history for Windows with horizontal card view and cloud sync (OneDrive, Google Drive, Dropbox)",
-  "main": "src/main/main.js",
+  "name": "clipnest",
+  "version": "0.2.0",
+  "description": "Clipboard history for Windows and macOS with horizontal card view and cloud sync (OneDrive, Google Drive, Dropbox)",
   "scripts": {
-    "start": "electron .",
-    "test": "node test/sync.test.js",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
     "icon": "node scripts/make-icon.js",
-    "dist": "electron-builder --win nsis",
-    "dist:mac": "electron-builder --mac --publish never",
-    "import-clients": "node scripts/import-clients.js",
     "fluent": "node scripts/build-fluent.js"
   },
   "author": "vuthanhcongwork",
   "license": "UNLICENSED",
   "private": true,
-  "dependencies": {
-    "koffi": "^2.16.4"
-  },
   "devDependencies": {
     "@fluentui/svg-icons": "^1.1.347",
     "@fluentui/tokens": "^1.0.0-alpha.25",
-    "@tauri-apps/cli": "^2.13.1",
-    "electron": "^33.4.11",
-    "electron-builder": "^25.1.8"
-  },
-  "build": {
-    "appId": "com.vuthanhcong.clipboardsync",
-    "productName": "Clipnest",
-    "files": [
-      "src/**/*",
-      "build/icon.png",
-      "package.json"
-    ],
-    "asarUnpack": [
-      "node_modules/koffi/**"
-    ],
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        }
-      ],
-      "category": "public.app-category.productivity",
-      "icon": "build/icon-mac.png",
-      "identity": null,
-      "extendInfo": {
-        "LSUIElement": true
-      }
-    },
-    "afterPack": "scripts/sign-mac.js",
-    "win": {
-      "target": "nsis",
-      "signAndEditExecutable": false,
-      "icon": "build/icon.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true
-    }
+    "@tauri-apps/cli": "^2.13.1"
   }
 }

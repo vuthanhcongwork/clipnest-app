@@ -1,4 +1,4 @@
-// Frees Win+V from Windows' own clipboard history, as in src/main/winkey.js:
+// Frees Win+V from Windows' own clipboard history:
 // Explorer skips every Win+<letter> listed in the per-user DisabledHotkeys
 // value, which it reads at startup.
 use std::os::windows::process::CommandExt;

@@ -1,6 +1,5 @@
-// History in items.json plus blobs/ and thumbs/, in the layout of
-// src/main/store.js. Items stay as JSON so fields written by the Electron app
-// survive a round trip through sync.
+// History in items.json plus blobs/ and thumbs/. Items stay as JSON so fields
+// written by other versions of the app survive a round trip through sync.
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};

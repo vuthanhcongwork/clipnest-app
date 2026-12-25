@@ -1,6 +1,7 @@
 // End-to-end check of the packaged macOS app, run by GitHub Actions on a Mac:
-// records copied text and files, opens with the hotkey and pastes over only
-// the selected text in TextEdit. Usage: node test/mac-e2e.js <Clipnest.app>
+// takes over the old history, records copied text and files, opens with the
+// hotkey and pastes over only the selected text in TextEdit.
+// Usage: node test/mac-e2e.js <Clipnest.app> <arm64|x86_64>
 const { execFileSync, spawn } = require('child_process');
 const assert = require('assert');
 const fs = require('fs');
@@ -8,9 +9,12 @@ const os = require('os');
 const path = require('path');
 
 const appPath = path.resolve(process.argv[2]);
-const shots = path.join(__dirname, '..', 'dist', 'shots', path.basename(path.dirname(appPath)));
+const arch = process.argv[3];
+const shots = path.join(__dirname, '..', 'dist', 'shots', arch);
 fs.mkdirSync(shots, { recursive: true });
-const dataDir = path.join(os.homedir(), 'Library/Application Support/Clipnest');
+const support = path.join(os.homedir(), 'Library/Application Support');
+const dataDir = path.join(support, 'com.vuthanhcong.clipnest.tauri');
+const oldDir = path.join(support, 'Clipnest'); // the Electron version
 const history = path.join(dataDir, 'history/items.json');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -35,16 +39,24 @@ async function until(what, fn, ms = 10000) {
 (async () => {
   if (!process.env.CI) throw new Error('This test deletes Clipnest data; run it only on a CI machine');
   fs.rmSync(dataDir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(oldDir, 'history'), { recursive: true });
+  fs.writeFileSync(path.join(oldDir, 'settings.json'), JSON.stringify({ launchAtLogin: false, sync: { provider: 'gdrive' } }));
+  fs.writeFileSync(path.join(oldDir, 'history/items.json'), JSON.stringify({
+    version: 1,
+    items: [{ id: 'old', type: 'text', text: 'từ bản cũ', preview: 'từ bản cũ', length: 9, hash: 'h', copiedAt: 1000, updatedAt: 1000, pinned: false, blobs: [] }],
+  }));
   const log = fs.openSync(path.join(shots, 'app.log'), 'w');
-  const child = spawn(path.join(appPath, 'Contents/MacOS/Clipnest'), [], { stdio: ['ignore', log, log] });
+  const child = spawn('arch', [`-${arch}`, path.join(appPath, 'Contents/MacOS/clipnest')], { stdio: ['ignore', log, log] });
   let exited = null;
   child.on('exit', (code, signal) => { exited = `${code} ${signal}`; });
   try {
     // The first start under Rosetta translates the whole app and is slow.
-    await until('app started', () => exited || fs.existsSync(path.join(dataDir, 'settings.json')), 90000);
+    await until('app started', () => exited || fs.readFileSync(path.join(shots, 'app.log'), 'utf8').includes('watching the clipboard'), 90000);
     await wait(4000);
     assert.strictEqual(exited, null, `app exited: ${exited}`);
-    shot('1-first-run');
+    shot('1-started');
+    assert.ok(fs.readFileSync(history, 'utf8').includes('từ bản cũ'));
+    console.log('ok: old history taken over');
 
     const file = path.join(os.tmpdir(), 'tài liệu.txt');
     fs.writeFileSync(file, 'x');

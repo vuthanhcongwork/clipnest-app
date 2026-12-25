@@ -20,12 +20,12 @@ Bật **Cài đặt → Dùng Win+V thay cho clipboard của Windows**. App thê
 
 ## Trên macOS
 
+- Chạy trên cả chip Apple và Intel.
 - Mở bằng `Cmd+Shift+V` hoặc icon trên thanh menu. Các phím `Ctrl` ở trên đổi thành `Cmd`, xoá bằng `Cmd+Backspace`.
 - App chưa có chữ ký của Apple nên lần đầu bị chặn: vào **System Settings → Privacy & Security** và bấm **Open Anyway**.
 - Để app tự dán, bật Clipnest trong **Privacy & Security → Accessibility**. Không bật thì app chỉ copy, bạn tự nhấn `Cmd+V`.
 
 ## Phiên bản Windows hỗ trợ
 
-- **Windows 10 và Windows 11**, bản 64-bit (x64). Electron 33 không còn chạy trên Windows 7, 8 và 8.1.
+- **Windows 10 và Windows 11**, bản 64-bit (x64). App dùng WebView2 có sẵn trong Windows; máy nào thiếu thì bộ cài tự tải về.
 - Tuỳ chọn Win+V áp dụng cho Windows 10 bản 1809 trở lên và Windows 11 (các bản có clipboard history của Windows).
-- Muốn chạy trên máy ARM (Surface Pro X, Snapdragon) hoặc Windows 32-bit thì build thêm `--arm64` / `--ia32`.

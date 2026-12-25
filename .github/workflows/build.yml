@@ -1,0 +1,115 @@
+# Builds, tests and uploads the installers for Windows and macOS.
+name: Build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, tauri]
+    paths: ['src-tauri/**', 'src/**', 'test/**', 'package*.json', '.github/workflows/build.yml']
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+          key: tauri-windows-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: tauri-windows-
+      - run: npm ci --ignore-scripts
+      - name: Add the Client IDs
+        shell: bash
+        env:
+          CLIENTS: ${{ secrets.OAUTH_CLIENTS_JSON }}
+        run: |
+          test -n "$CLIENTS"
+          printf '%s' "$CLIENTS" > src-tauri/clients.json
+      - run: cargo test --release --manifest-path src-tauri/Cargo.toml
+      - run: npx tauri build --bundles nsis
+      # Saved before the end-to-end test, so a failing test keeps the build.
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+          key: tauri-windows-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - name: Take over old history, copy, open the panel and paste
+        shell: pwsh
+        run: ./test/windows-e2e.ps1 src-tauri/target/release/clipnest.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-windows
+          path: dist/shots
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          retention-days: 14
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+          key: tauri-mac-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: tauri-mac-
+      - run: npm ci --ignore-scripts
+      - name: Add the Client IDs
+        env:
+          CLIENTS: ${{ secrets.OAUTH_CLIENTS_JSON }}
+        run: |
+          test -n "$CLIENTS"
+          printf '%s' "$CLIENTS" > src-tauri/clients.json
+      - run: rustup target add x86_64-apple-darwin
+      - run: cargo test --release --target aarch64-apple-darwin --manifest-path src-tauri/Cargo.toml
+      # One app that runs on both Apple and Intel chips.
+      - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+          key: tauri-mac-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - name: Check the signature and take the app out of the .dmg
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          cp -R /tmp/dmg/Clipnest.app /tmp/Clipnest.app
+          codesign --verify --deep --strict /tmp/Clipnest.app
+          lipo -archs /tmp/Clipnest.app/Contents/MacOS/clipnest
+      - name: Test on Apple Silicon
+        run: node test/mac-e2e.js /tmp/Clipnest.app arm64
+      - name: Test as Intel through Rosetta
+        run: node test/mac-e2e.js /tmp/Clipnest.app x86_64
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-mac
+          path: dist/shots
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-mac
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          compression-level: 0
+          retention-days: 14

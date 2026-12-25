@@ -3,7 +3,7 @@ const strip = $('#strip');
 const search = $('#search');
 const IS_MAC = window.api.platform === 'darwin';
 // Where thumbnails and pictures are served from.
-const CLIP = window.api.clip || 'clip://';
+const CLIP = window.api.clip;
 const menu = $('#menu');
 
 let items = [];
@@ -48,10 +48,9 @@ function matches(item, q) {
   return q.split(/\s+/).every((w) => hay.includes(w));
 }
 
-// A copied image file can be shown as a picture where the shell serves it
-// (only the Tauri prototype does so far).
+// A copied image file is shown as a picture.
 function isImageFile(item) {
-  return !!window.api.fileImage && item.type === 'files' && item.files.length === 1
+  return item.type === 'files' && item.files.length === 1
     && /\.(png|jpe?g|gif|webp|bmp|heic|tiff?)$/i.test(item.files[0].name);
 }
 

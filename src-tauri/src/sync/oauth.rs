@@ -1,5 +1,5 @@
-// OAuth 2.0 authorization code flow with PKCE, as in src/main/sync/oauth.js:
-// the system browser signs in and returns the code to a loopback server.
+// OAuth 2.0 authorization code flow with PKCE: the
+// system browser signs in and returns the code to a loopback server.
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,6 +16,9 @@ use crate::store::now;
 
 pub const PORT: u16 = 53682;
 const TIMEOUT: Duration = Duration::from_secs(15 * 60);
+// Browsers may request the callback again (retry, reload, back button), so the
+// result is repeated for a while instead of refusing the connection.
+const LINGER: Duration = Duration::from_secs(10 * 60);
 
 // A new sign-in replaces the one still waiting.
 static ATTEMPT: AtomicU64 = AtomicU64::new(0);
@@ -81,6 +84,10 @@ fn answer(mut stream: TcpStream, status: &str, title: &str, text: &str) {
     );
 }
 
+fn stale(stream: TcpStream) {
+    answer(stream, "400 Bad Request", "Trang đăng nhập đã cũ", "Hãy dùng tab đăng nhập mới nhất.");
+}
+
 // The path and query of the request line.
 fn request_target(stream: &mut TcpStream) -> Option<String> {
     stream.set_nonblocking(false).ok()?;
@@ -97,10 +104,20 @@ fn request_target(stream: &mut TcpStream) -> Option<String> {
     String::from_utf8_lossy(&data).split_whitespace().nth(1).map(String::from)
 }
 
+// The callback URL a browser asked for; anything else gets a 404.
+fn callback(stream: &mut TcpStream, redirect: &str) -> Option<url::Url> {
+    let target = request_target(stream)?;
+    url::Url::parse(redirect).ok()?.join(&target).ok().filter(|u| u.path() == "/callback")
+}
+
+fn param(url: &url::Url, name: &str) -> Option<String> {
+    url.query_pairs().find(|p| p.0 == name).map(|p| p.1.into_owned())
+}
+
 fn listen() -> Result<TcpListener, String> {
-    // The replaced attempt needs a moment to let go of the port.
+    // The replaced attempt lets go of the port once it has read its last request.
     let mut last = String::new();
-    for _ in 0..20 {
+    for _ in 0..60 {
         match TcpListener::bind(("127.0.0.1", PORT)) {
             Ok(listener) => return Ok(listener),
             Err(e) => last = e.to_string(),
@@ -143,32 +160,46 @@ pub fn authorize(provider: &Provider, open: impl FnOnce(&str)) -> Result<Value, 
             std::thread::sleep(Duration::from_millis(100));
             continue;
         };
-        let callback = request_target(&mut stream)
-            .and_then(|t| url::Url::parse(&redirect).ok()?.join(&t).ok())
-            .filter(|u| u.path() == "/callback");
-        let Some(callback) = callback else {
+        let Some(callback) = callback(&mut stream, &redirect) else {
             answer(stream, "404 Not Found", "Không tìm thấy", "");
             continue;
         };
-        let param = |name: &str| callback.query_pairs().find(|p| p.0 == name).map(|p| p.1.into_owned());
-        if param("state").as_deref() != Some(state.as_str()) {
+        if param(&callback, "state").as_deref() != Some(state.as_str()) {
             // A tab from an earlier attempt: keep waiting for the current one.
-            answer(stream, "400 Bad Request", "Trang đăng nhập đã cũ", "Hãy dùng tab đăng nhập mới nhất.");
+            stale(stream);
             continue;
         }
-        let result = match param("code") {
+        let result = match param(&callback, "code") {
             Some(code) => exchange(provider, &[
                 ("grant_type", "authorization_code"),
                 ("code", &code),
                 ("redirect_uri", &redirect),
                 ("code_verifier", &verifier),
             ]),
-            None => Err(param("error").unwrap_or_else(|| "Phản hồi không hợp lệ".into())),
+            None => Err(param(&callback, "error").unwrap_or_else(|| "Phản hồi không hợp lệ".into())),
         };
-        match &result {
-            Ok(_) => answer(stream, "200 OK", "Đã kết nối", "Bạn có thể đóng tab này và quay lại Clipnest."),
-            Err(e) => answer(stream, "400 Bad Request", "Đăng nhập thất bại", e),
-        }
+        let (status, title, text) = match &result {
+            Ok(_) => ("200 OK", "Đã kết nối", "Bạn có thể đóng tab này và quay lại Clipnest.".to_string()),
+            Err(e) => ("400 Bad Request", "Đăng nhập thất bại", e.clone()),
+        };
+        answer(stream, status, title, &text);
+        std::thread::spawn(move || {
+            let start = Instant::now();
+            while ATTEMPT.load(Ordering::SeqCst) == attempt && start.elapsed() < LINGER {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    std::thread::sleep(Duration::from_millis(100));
+                    continue;
+                };
+                match callback_state(&mut stream, &redirect) {
+                    Some(s) if s == state => answer(stream, status, title, &text),
+                    _ => stale(stream),
+                }
+            }
+        });
         return result;
     }
+}
+
+fn callback_state(stream: &mut TcpStream, redirect: &str) -> Option<String> {
+    param(&callback(stream, redirect)?, "state")
 }

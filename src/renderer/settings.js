@@ -1,5 +1,5 @@
 const $ = (sel) => document.querySelector(sel);
-// `api` is the global exposed by preload.js.
+// `api` is the global set by tauri-api.js.
 
 const PROVIDERS = [
   { id: 'onedrive', name: 'OneDrive', account: 'Microsoft' },
@@ -101,7 +101,7 @@ function showStatus(s) {
   bar.querySelector('.icon').outerHTML = icon({ idle: 'checkmark_circle', syncing: 'arrow_sync', error: 'error_circle' }[s.state] || 'info');
 }
 
-// Hotkey capture: build an Electron accelerator from the pressed keys.
+// Hotkey capture: build an accelerator from the pressed keys.
 $('#hotkey').addEventListener('keydown', (e) => {
   e.preventDefault();
   if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
@@ -169,8 +169,7 @@ $('#sync-now').onclick = async () => {
 
 $('#clear').onclick = async () => {
   const question = 'Xoá toàn bộ lịch sử chưa ghim? Nếu đang đồng bộ, các máy khác cũng sẽ xoá.';
-  // The Tauri build asks through a native dialog.
-  if (!(api.confirm ? await api.confirm(question) : confirm(question))) return;
+  if (!(await api.confirm(question))) return;
   await api.clear();
   msg($('#general-msg'), 'Đã xoá lịch sử.');
 };

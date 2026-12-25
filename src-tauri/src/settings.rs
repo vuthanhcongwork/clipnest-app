@@ -1,6 +1,6 @@
-// settings.json in the format of src/main/settings.js. OAuth tokens and the
-// sync passphrase are kept in one Keychain item on macOS, and in a file
-// encrypted with DPAPI on Windows.
+// settings.json, plus the secrets (OAuth tokens and the sync passphrase), which
+// are kept in one Keychain item on macOS and in a file encrypted with DPAPI on
+// Windows.
 use std::fs;
 use std::path::PathBuf;
 
@@ -8,8 +8,9 @@ use serde_json::{json, Map, Value};
 
 use crate::native;
 
-// Not the usual hotkey yet, so it can run next to the Electron app.
-const HOTKEY: &str = if cfg!(windows) { "Control+Shift+B" } else { "Command+Shift+B" };
+const HOTKEY: &str = if cfg!(windows) { "Control+Shift+V" } else { "Command+Shift+V" };
+// Used by the trial version, which ran next to the old app.
+const TRIAL_HOTKEY: &str = if cfg!(windows) { "Control+Shift+B" } else { "Command+Shift+B" };
 
 pub struct Settings {
     file: PathBuf,
@@ -24,7 +25,7 @@ fn defaults() -> Value {
         "overrideWinV": false,
         "maxItems": 500,
         "maxFileCopyMB": 20,
-        "launchAtLogin": false,
+        "launchAtLogin": true,
         "pasteOnSelect": true,
         "ignoredApps": ["KeePass", "KeePassXC", "1Password", "Bitwarden", "Passwords"],
         "sync": { "provider": null, "intervalMin": 2, "syncFiles": true },
@@ -51,6 +52,9 @@ impl Settings {
         let mut data = defaults();
         if let Some(saved) = saved {
             merge(&mut data, &saved);
+            if data["hotkey"] == TRIAL_HOTKEY {
+                data["hotkey"] = HOTKEY.into();
+            }
         }
         if !data["deviceId"].is_string() {
             data["deviceId"] = uuid::Uuid::new_v4().to_string().into();

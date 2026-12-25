@@ -11,9 +11,11 @@ $data = Join-Path $env:APPDATA 'com.vuthanhcong.clipnest.tauri'
 $history = Join-Path $data 'history/items.json'
 $shots = New-Item -ItemType Directory -Force dist/shots
 Remove-Item -Recurse -Force $data -ErrorAction SilentlyContinue
-# Saved settings mean "not the first run", so no settings window covers the test.
-New-Item -ItemType Directory -Force $data | Out-Null
-Set-Content (Join-Path $data 'settings.json') '{}'
+# History of the old Electron version, which the first start takes over. It also
+# means no settings window for new users covers the test.
+$old = New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'Clipboard Sync/history')
+Set-Content (Join-Path $old '../settings.json') '{"launchAtLogin":false,"sync":{"provider":"gdrive"}}'
+Set-Content (Join-Path $old 'items.json') '{"version":1,"items":[{"id":"old","type":"text","text":"từ bản cũ","preview":"từ bản cũ","length":9,"hash":"h","copiedAt":1000,"updatedAt":1000,"pinned":false,"blobs":[]}]}'
 
 function Pump($ms) {
   $end = (Get-Date).AddMilliseconds($ms)
@@ -45,6 +47,8 @@ try {
   Pump 3000
   if ($app.HasExited) { throw "app exited: $($app.ExitCode)" }
 
+  Until 'old history taken over' { Items | Where-Object { $_.text -eq 'từ bản cũ' } }
+
   $file = Join-Path $env:TEMP 'tài liệu.txt'
   Set-Content $file 'x'
   $list = New-Object Collections.Specialized.StringCollection
@@ -71,7 +75,7 @@ try {
   $box.Focus() | Out-Null; $box.Select(4, 3); Pump 500
   if ([Native.User32]::GetForegroundWindow() -ne $form.Handle) { Shot 'error'; throw 'test window is not in front' }
 
-  [Windows.Forms.SendKeys]::SendWait('^+b'); Pump 3000
+  [Windows.Forms.SendKeys]::SendWait('^+v'); Pump 3000
   Shot '1-panel'
   $front = [Native.User32]::GetForegroundWindow()
   Write-Host "test window still in front with the panel open: $($front -eq $form.Handle)"
@@ -82,7 +86,7 @@ try {
   Write-Host 'ok: paste replaced only the selection'
 
   # Preview of the picture, the second card.
-  [Windows.Forms.SendKeys]::SendWait('^+b'); Pump 2000
+  [Windows.Forms.SendKeys]::SendWait('^+v'); Pump 2000
   [Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Pump 800
   [Windows.Forms.SendKeys]::SendWait(' '); Pump 2500
   Shot '3-preview'

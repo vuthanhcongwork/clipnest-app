@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod clip;
+mod import;
 #[cfg_attr(windows, path = "win.rs")]
 #[cfg_attr(target_os = "macos", path = "mac.rs")]
 mod native;
@@ -111,7 +112,7 @@ fn open_settings(app: &AppHandle) {
 
 // The Windows panel never takes focus on its own (like Win+V), so the app being
 // typed in keeps its caret. While it is open, these keys are taken as hotkeys
-// and forwarded to the page, as in src/main/main.js.
+// and forwarded to the page.
 #[cfg(windows)]
 mod win_panel {
     use super::*;
@@ -842,6 +843,11 @@ fn main() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let dir = app.path().app_data_dir()?;
+            let old = app.path().data_dir()?.join(import::OLD_FOLDER);
+            let imported = import::from_old_version(&old, &dir).unwrap_or_else(|e| {
+                eprintln!("cannot take over the old history: {e}");
+                false
+            });
             let (settings, first_run) = Settings::open(dir.clone());
             let store = Store::open(dir.join("history"), settings.text("deviceId"));
             let (jobs, receiver) = mpsc::channel();
@@ -861,6 +867,9 @@ fn main() {
             register_hotkey(app.handle());
             watch(app.handle().clone());
             sync_worker(app.handle().clone(), receiver);
+            if first_run || imported {
+                apply_login_item(app.handle());
+            }
             // Only a menu bar icon shows, so greet new users with settings.
             if first_run {
                 open_settings(app.handle());

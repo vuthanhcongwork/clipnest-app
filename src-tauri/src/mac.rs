@@ -1,4 +1,4 @@
-// AppKit and CoreGraphics calls, the counterpart of src/main/mac.js.
+// AppKit and CoreGraphics calls, the counterpart of win.rs.
 // Everything that touches windows must run on the main thread.
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -295,7 +295,7 @@ fn ns_window(window: &WebviewWindow) -> *mut c_void {
 }
 
 // Turns Tauri's window into a panel that takes the keyboard without activating
-// this app, so the app being typed in stays in front (Electron's type: 'panel').
+// this app, so the app being typed in stays in front.
 pub fn make_panel(window: &WebviewWindow) {
     static CLASS: OnceLock<&'static AnyClass> = OnceLock::new();
     let class = CLASS.get_or_init(|| unsafe {

@@ -1,4 +1,3 @@
 node_modules/
 dist/
-src/main/sync/builtin-clients.json
 .claude/settings.local.json

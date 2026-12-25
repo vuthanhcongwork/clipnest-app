@@ -1,6 +1,5 @@
-// Under Tauri there is no preload script: build the same window.api here.
-// Does nothing under Electron.
-if (window.__TAURI__) {
+// window.api: what the pages can ask of the Rust side (src-tauri/src/main.rs).
+{
   const { invoke } = window.__TAURI__.core;
   const { listen } = window.__TAURI__.event;
   const windows = navigator.userAgent.includes('Windows');

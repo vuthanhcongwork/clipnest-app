@@ -20,40 +20,83 @@ impl Cloud for Folder {
     }
 }
 
-// Run by test/interop.js, after the Electron engine has filled the folder.
+fn temp(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("clipnest-{name}-{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn device(name: &str) -> Mutex<Store> {
+    Mutex::new(Store::open(temp(name).join("history"), name.into()))
+}
+
+fn add(store: &Mutex<Store>, content: Content) {
+    store.lock().unwrap().add(content, Value::Null, 0);
+}
+
+fn tick() {
+    std::thread::sleep(std::time::Duration::from_millis(5));
+}
+
 #[test]
-#[ignore]
-fn interop_with_electron() {
-    let cloud_dir = PathBuf::from(std::env::var("CLIPNEST_CLOUD").unwrap());
-    let dir = PathBuf::from(std::env::var("CLIPNEST_LOCAL").unwrap());
-    let mut cloud = Folder(cloud_dir);
-    let store = Mutex::new(Store::open(dir.join("history"), "rust-device".into()));
-
-    assert!(prepare_key(&mut cloud, Some("wrong")).unwrap_err().contains("không khớp"));
-    assert!(run(&mut cloud, &store, None, true).unwrap_err().contains("đã mã hoá"));
-
+fn two_devices_share_an_encrypted_cloud() {
+    let mut cloud = Folder(temp("cloud"));
+    let (a, b) = (device("a"), device("b"));
     let key = prepare_key(&mut cloud, Some("mật khẩu chung")).unwrap();
-    assert!(run(&mut cloud, &store, key.as_ref(), true).unwrap());
-    let (hello, image) = {
-        let s = store.lock().unwrap();
+    add(&a, Content::Text("xin chào".into(), None));
+    add(&a, Content::Text("x".repeat(20000), None));
+    assert!(!run(&mut cloud, &a, key.as_ref(), true).unwrap());
+    assert!(fs::read(cloud.0.join("index.json")).unwrap().starts_with(MAGIC));
+
+    // Without the right passphrase nothing can be read.
+    assert!(prepare_key(&mut cloud, Some("wrong")).unwrap_err().contains("không khớp"));
+    assert!(run(&mut cloud, &b, None, true).unwrap_err().contains("đã mã hoá"));
+
+    let key_b = prepare_key(&mut cloud, Some("mật khẩu chung")).unwrap();
+    assert!(run(&mut cloud, &b, key_b.as_ref(), true).unwrap());
+    let (hello, long, blob) = {
+        let s = b.lock().unwrap();
         let list = s.list();
-        assert_eq!(list.len(), 3);
+        assert_eq!(list.len(), 2);
+        let hello = list.iter().find(|i| i["text"] == "xin chào").unwrap();
         let long = list.iter().find(|i| i["length"] == 20000).unwrap();
         assert_eq!(s.full_text(long), "x".repeat(20000));
-        let image = list.iter().find(|i| i["type"] == "image").unwrap().clone();
-        assert!(s.blob(&blob_keys(&image)[0]).exists());
-        let hello = list.iter().find(|i| i["text"] == "xin chào từ Electron").unwrap();
-        (hello["id"].as_str().unwrap().to_string(), image["id"].as_str().unwrap().to_string())
+        let id = |i: &Value| i["id"].as_str().unwrap().to_string();
+        (id(hello), id(long), blob_keys(long)[0].clone())
     };
+    assert!(cloud.0.join(&blob).exists());
 
-    std::thread::sleep(std::time::Duration::from_millis(5));
+    // Pinning, deleting and adding on one device reach the other.
+    tick();
     {
-        let mut s = store.lock().unwrap();
+        let mut s = b.lock().unwrap();
         s.set(&hello, "pinned", true.into());
-        s.remove(&image);
-        s.add(Content::Text("trả lời từ Tauri".into(), None), Value::Null, 0);
+        s.remove(&long);
     }
-    assert!(!run(&mut cloud, &store, key.as_ref(), true).unwrap());
+    add(&b, Content::Text("trả lời".into(), None));
+    assert!(!run(&mut cloud, &b, key_b.as_ref(), true).unwrap());
+    assert!(!cloud.0.join(&blob).exists());
+    assert!(run(&mut cloud, &a, key.as_ref(), true).unwrap());
+    let s = a.lock().unwrap();
+    assert_eq!(s.list().len(), 2);
+    assert_eq!(s.get(&hello).unwrap()["pinned"], true);
+    assert!(s.get(&long).is_err());
+    assert!(!s.blob(&blob).exists());
+    assert!(s.list().iter().any(|i| i["text"] == "trả lời"));
+}
+
+// Written by version 0.1 (Electron) with the passphrase below.
+#[test]
+fn reads_the_cloud_of_the_old_version() {
+    let mut cloud = Folder(temp("old-cloud"));
+    let keyinfo = r#"{"salt":"BwcHBwcHBwcHBwcHBwcHBw==","check":"Q0JFMQEBAQEBAQEBAQEBAR8AGgHNKtT9RxnG8bZBFWfNHgSVYGOPd6KUSEAB6w=="}"#;
+    let index = "Q0JFMQICAgICAgICAgICAv7/a/Cb2aXxncMSAbFsIe4+5GX8aSeeo4JiCPGtCY5y7MxEfOM3nNLMDJMPnSWN2mK3U2q7IbJKuuGxnAJfsWcHGST4L3QdBLFQOLknVDAJw60LsyXYyuOcAF351MzQw19pkMaOtD04GmfSV6Af0VUkrYmb+k/1lnp1eLfsejk1H1nntocDhAyyGouEfpiNZjAr4Y+PNTOUCFMIm6wr0Tuspk3cLQclDg==";
+    cloud.put("keyinfo.json", keyinfo.as_bytes()).unwrap();
+    cloud.put("index.json", &STANDARD.decode(index).unwrap()).unwrap();
+    let store = device("new");
+    let key = prepare_key(&mut cloud, Some("mật khẩu chung")).unwrap();
+    assert!(run(&mut cloud, &store, key.as_ref(), true).unwrap());
+    assert_eq!(store.lock().unwrap().get("a").unwrap()["text"], "xin chào từ Electron");
 }
 
 #[test]
@@ -93,6 +136,8 @@ fn sign_in_with_loopback_redirect() {
                     .call().unwrap().status().as_u16()
             };
             assert_eq!(visit("state=old&code=zzz".into()), 400);
+            assert_eq!(visit(format!("state={state}&code=the-code")), 200);
+            // A reload repeats the result instead of being refused.
             assert_eq!(visit(format!("state={state}&code=the-code")), 200);
         }));
     })

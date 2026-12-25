@@ -1,4 +1,4 @@
-// Win32 side of the app, the counterpart of mac.rs and of src/main/win32.js.
+// Win32 side of the app, the counterpart of mac.rs.
 use std::ffi::c_void;
 use std::io::Cursor;
 use std::path::Path;

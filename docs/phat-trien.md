@@ -1,28 +1,27 @@
 # Ghi chú phát triển
 
+App viết bằng [Tauri 2](https://tauri.app): phần lõi là Rust trong `src-tauri/`, giao diện là HTML/JS trong `src/renderer/`. Bản đầu tiên (0.1) viết bằng Electron, xem ở tag `v0.1.0`.
+
 ## Chạy
+
+Cần Node.js, [Rust](https://rustup.rs), và trên Windows là *Desktop development with C++* của Visual Studio Build Tools.
 
 ```bash
 npm install
-npm start          # chạy bản dev
-npm test           # test logic đồng bộ
-npm run dist       # tạo bộ cài dist/Clipnest Setup x.y.z.exe
-npm run dist:mac   # tạo file .dmg, chỉ chạy được trên máy Mac
+npm run dev        # chạy bản dev
+npm test           # test đồng bộ, mã hoá, đăng nhập, nhập dữ liệu cũ
+npm run build -- --bundles nsis   # Windows; trên Mac dùng --bundles dmg
 ```
 
-Dữ liệu lưu tại `%APPDATA%\Clipboard Sync` (tên cũ của app, giữ lại để không mất lịch sử), trên macOS là `~/Library/Application Support/Clipnest`.
+Không cài Rust cũng được: push lên `main` hoặc `tauri` thì GitHub Actions (`.github/workflows/build.yml`) build và test trên cả Windows lẫn macOS, bộ cài nằm ở mục **Artifacts** của lần chạy.
 
-Bản macOS được build và test bằng GitHub Actions (`.github/workflows/mac.yml`) khi push lên nhánh `macos`; Client ID lấy từ secret `OAUTH_CLIENTS_JSON`.
+Dữ liệu nằm trong thư mục `com.vuthanhcong.clipnest.tauri`, bên trong `%APPDATA%` (Windows) hoặc `~/Library/Application Support` (macOS). Lần chạy đầu, app chép lịch sử và cài đặt của bản 0.1 từ `Clipboard Sync` (Windows) hoặc `Clipnest` (macOS); đăng nhập cloud và mật khẩu mã hoá phải nhập lại.
 
-## Cấu hình đăng nhập cloud
+## Đăng nhập cloud
 
-Đăng nhập luôn qua trình duyệt bằng tài khoản Microsoft / Google / Dropbox của người dùng (SSO). Tài khoản công ty (Microsoft 365, Google Workspace) dùng đúng cổng đăng nhập SSO của công ty; app không bao giờ thấy mật khẩu.
+Đăng nhập qua trình duyệt bằng tài khoản Microsoft / Google / Dropbox của người dùng, app không bao giờ thấy mật khẩu. App nhận mã đăng nhập qua `http://127.0.0.1:53682/callback` (hoặc `http://localhost:53682/callback`).
 
-Trong **Cài đặt → Đồng bộ cloud**, khi chưa kết nối app hiện nút **Đăng nhập bằng …** cho từng dịch vụ; kết nối xong chỉ còn dịch vụ đó và nút **Bỏ kết nối**. App nhận mã đăng nhập qua `http://127.0.0.1:53682/callback` (hoặc `http://localhost:53682/callback`).
-
-### Client ID đi kèm bộ cài
-
-Người dùng không phải nhập Client ID: mã nằm trong `src/main/sync/builtin-clients.json` và được đóng vào bộ cài. File này không commit lên git. Dịch vụ nào chưa có Client ID thì không hiện trong Cài đặt.
+Client ID nằm trong `src-tauri/clients.json` và được đóng vào app khi build. File này không commit lên git; trên GitHub Actions nó lấy từ secret `OAUTH_CLIENTS_JSON`. Dịch vụ nào chưa có Client ID thì không hiện trong Cài đặt.
 
 ```json
 {
@@ -31,8 +30,6 @@ Người dùng không phải nhập Client ID: mã nằm trong `src/main/sync/bu
   "dropbox": { "clientId": "…" }
 }
 ```
-
-Nếu đã nhập Client ID trong một bản app cũ trên máy này, nhấp đúp `build-installer.cmd` để lấy mã từ đó và build luôn bộ cài (hoặc chạy `npm run import-clients` rồi `npm run dist`).
 
 Đăng ký mỗi dịch vụ một lần theo các bước dưới đây, lưu ý:
 
@@ -73,28 +70,18 @@ Nếu đã nhập Client ID trong một bản app cũ trên máy này, nhấp đ
 ## Cấu trúc
 
 ```
-src/main/main.js          cửa sổ, khay hệ thống, phím tắt, IPC, dán vào app trước đó
-src/main/win32.js         gọi Win32 qua koffi: số thứ tự clipboard, CF_HDROP, gửi Ctrl+V
-src/main/mac.js           phần tương đương trên macOS (AppKit, CoreGraphics)
-src/main/native.js        chọn win32.js hoặc mac.js
-src/main/watcher.js       theo dõi clipboard và ghi nhận nội dung mới
-src/main/store.js         lưu lịch sử (items.json + blobs/ + thumbs/)
-src/main/settings.js      cài đặt + bí mật mã hoá DPAPI
-src/main/sync/            OAuth PKCE, OneDrive / Google Drive / Dropbox, engine đồng bộ
-src/renderer/             giao diện panel và trang cài đặt (Fluent 2)
-src/renderer/vendor/      token Fluent 2 + Fluent System Icons, tạo bằng `npm run fluent`
+src-tauri/src/main.rs      cửa sổ, khay hệ thống, phím tắt, lệnh cho giao diện, lịch đồng bộ
+src-tauri/src/win.rs       clipboard, cửa sổ, dán trên Windows
+src-tauri/src/mac.rs       phần tương đương trên macOS (AppKit, CoreGraphics)
+src-tauri/src/winkey.rs    lấy phím Win+V từ Windows
+src-tauri/src/store.rs     lưu lịch sử (items.json + blobs/ + thumbs/)
+src-tauri/src/settings.rs  cài đặt + bí mật (DPAPI / Keychain)
+src-tauri/src/import.rs    chép dữ liệu từ bản 0.1
+src-tauri/src/sync/        OAuth PKCE, OneDrive / Google Drive / Dropbox, đồng bộ và mã hoá
+src/renderer/              giao diện panel và trang cài đặt (Fluent 2)
+src/renderer/tauri-api.js  cầu nối giữa giao diện và phần Rust
+src/renderer/vendor/       token Fluent 2 + Fluent System Icons, tạo bằng `npm run fluent`
+test/                      test đầu-cuối chạy trên GitHub Actions
 ```
 
-Giao diện theo design system [Fluent 2](https://fluent2.microsoft.design) của Microsoft: token màu, bo góc, bóng đổ lấy từ `@fluentui/tokens`, icon từ `@fluentui/svg-icons`, tự đổi sáng/tối theo Windows.
-
-## Bản Tauri (đang thử trên nhánh `tauri`)
-
-Thay Electron bằng Tauri để app nhỏ hơn. Giao diện vẫn là `src/renderer/`, phần còn lại viết bằng Rust trong `src-tauri/`.
-
-```bash
-npx tauri build            # trên Mac tạo .app, trên Windows tạo bộ cài
-cargo test --manifest-path src-tauri/Cargo.toml
-node test/interop.js       # bản Electron và bản Tauri đọc được dữ liệu đồng bộ của nhau
-```
-
-Bản Windows được build và test bằng GitHub Actions (`.github/workflows/tauri-windows.yml`). Để chạy song song với bản Electron, bản Tauri dùng tên **Clipnest Tauri**, phím `Ctrl+Shift+B` / `Cmd+Shift+B` và thư mục dữ liệu riêng.
+Giao diện theo design system [Fluent 2](https://fluent2.microsoft.design) của Microsoft: token màu, bo góc, bóng đổ lấy từ `@fluentui/tokens`, icon từ `@fluentui/svg-icons`, tự đổi sáng/tối theo hệ thống.

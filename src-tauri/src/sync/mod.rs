@@ -1,5 +1,9 @@
-// Two-way sync between the local store and one cloud provider, the same remote
-// layout and encryption as src/main/sync/engine.js, so both apps can share it.
+// Two-way sync between the local store and one cloud provider. Remote layout,
+// flat inside the app's private folder:
+//   index.json   metadata of every item (+ tombstones), newest updatedAt wins
+//   keyinfo.json salt + check value when end-to-end encryption is on
+//   <blob key>   images, long text, copied files; immutable once uploaded
+// Version 0.1 of the app (Electron) uses the same layout and encryption.
 pub mod oauth;
 pub mod providers;
 

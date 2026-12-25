@@ -1,4 +1,4 @@
-// Cloud backends, as in src/main/sync/providers.js: flat-named files in an
+// Cloud backends: flat-named files in an
 // app-private folder of OneDrive, Google Drive or Dropbox.
 use std::collections::HashMap;
 
