@@ -91,6 +91,18 @@ fn toggle(app: &AppHandle) {
 
 fn open_settings(app: &AppHandle) {
     hide(app);
+    // Creating a window from a command or menu handler freezes the app on
+    // Windows: WebView2 waits for the event loop, which waits for the handler.
+    #[cfg(windows)]
+    {
+        let app = app.clone();
+        std::thread::spawn(move || show_settings(&app));
+    }
+    #[cfg(not(windows))]
+    show_settings(app);
+}
+
+fn show_settings(app: &AppHandle) {
     let window = app.get_webview_window("settings").map_or_else(
         || {
             WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))

@@ -1,6 +1,6 @@
 {
   "name": "clipnest",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Clipboard history for Windows and macOS with horizontal card view and cloud sync (OneDrive, Google Drive, Dropbox)",
   "scripts": {
     "dev": "tauri dev",
