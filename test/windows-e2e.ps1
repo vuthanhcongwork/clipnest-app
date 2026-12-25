@@ -114,10 +114,11 @@ try {
   [Native.User32]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Pump 60
   [Native.User32]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Pump 6000
   Shot '5-settings-button'
-  # The switches that are on are drawn in this blue.
+  # The switches that are on are drawn in this blue. A blank page gives about 30
+  # pixels from the desktop, a drawn one about 200.
   $switches = Pixels '5-settings-button' 15 108 189
   Write-Host "settings switches drawn: $switches"
-  if ($switches -lt 15) { throw 'the settings page is blank' }
+  if ($switches -lt 100) { throw 'the settings page is blank' }
   Set-Clipboard 'SAU KHI MỞ CÀI ĐẶT'
   Until 'still recording with settings open' { Items | Where-Object { $_.text -eq 'SAU KHI MỞ CÀI ĐẶT' } }
 
