@@ -27,6 +27,7 @@ fn defaults() -> Value {
         "maxFileCopyMB": 20,
         "launchAtLogin": true,
         "pasteOnSelect": true,
+        "recordIncognito": false,
         "ignoredApps": ["KeePass", "KeePassXC", "1Password", "Bitwarden", "Passwords"],
         "sync": { "provider": null, "intervalMin": 2, "syncFiles": true },
     })

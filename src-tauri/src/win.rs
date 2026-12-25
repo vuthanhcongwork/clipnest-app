@@ -35,11 +35,13 @@ use crate::clip::Content;
 const CF_DIB: u32 = 8;
 const CF_HDROP: u32 = 15;
 // Set by password managers to ask clipboard history tools not to record.
-const PRIVATE_FORMATS: [&str; 3] = [
+const PRIVATE_FORMATS: [&str; 2] = [
     "ExcludeClipboardContentFromMonitorProcessing",
     "Clipboard Viewer Ignore",
-    "CanIncludeInClipboardHistory",
 ];
+// A zero here asks the same. Chromium sets it alike for incognito tabs and for
+// passwords copied from its own password manager, so the two look the same.
+const HISTORY_FORMAT: &str = "CanIncludeInClipboardHistory";
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
@@ -57,9 +59,23 @@ fn open_clipboard() -> Option<Clipboard> {
     Clipboard::new_attempts(10).ok()
 }
 
-pub fn read_clipboard() -> Option<Content> {
+fn kept_out_of_history() -> bool {
+    let id = format(HISTORY_FORMAT);
+    if !raw::is_format_avail(id) {
+        return false;
+    }
+    let mut value = vec![];
+    // Unreadable counts as a no.
+    raw::get_vec(id, &mut value).is_err() || value.iter().take(4).all(|b| *b == 0)
+}
+
+// `incognito`: also take what a browser wants kept out of the history.
+pub fn read_clipboard(incognito: bool) -> Option<Content> {
     let _open = open_clipboard()?;
     if PRIVATE_FORMATS.iter().any(|f| raw::is_format_avail(format(f))) {
+        return None;
+    }
+    if !incognito && kept_out_of_history() {
         return None;
     }
     if raw::is_format_avail(CF_HDROP) {

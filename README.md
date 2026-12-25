@@ -11,7 +11,7 @@ App lưu lịch sử clipboard cho Windows và macOS, xem dạng thẻ cuộn ng
   - `Space` xem trước toàn bộ nội dung (văn bản dài, ảnh cỡ thật, danh sách file kèm đường dẫn) trong khung lớn phía trên panel; `←` `→` để chuyển mục khi đang xem, `Space` hoặc `Esc` để đóng.
   - Panel mở mà không lấy focus của app đang gõ (giống Win+V của Windows), nên nội dung được chèn đúng chỗ con trỏ hoặc chỉ thay đoạn đang bôi đen.
   - `Enter` dán vào app đang dùng, `Shift+Enter` dán chữ thuần, `Ctrl+1..9` dán nhanh, `Ctrl+P` ghim, `Del` xoá, chuột phải để có thêm lựa chọn.
-- **Riêng tư**: bỏ qua nội dung mà trình quản lý mật khẩu đánh dấu là nhạy cảm, bỏ qua các app trong danh sách loại trừ, có thể tạm dừng ghi từ khay hệ thống.
+- **Riêng tư**: bỏ qua nội dung mà trình quản lý mật khẩu đánh dấu là nhạy cảm, bỏ qua các app trong danh sách loại trừ, có thể tạm dừng ghi từ khay hệ thống. Trên Windows, nội dung copy từ tab ẩn danh cũng được bỏ qua, trừ khi bạn bật trong Cài đặt.
 - **Đồng bộ cloud**: dữ liệu nằm trong thư mục riêng của app (OneDrive `Apps/…`, Google Drive *appDataFolder* ẩn, Dropbox `Apps/…`). Tuỳ chọn **mã hoá đầu-cuối** AES-256-GCM bằng mật khẩu của bạn. Token đăng nhập được mã hoá bằng DPAPI (Windows) hoặc Keychain (macOS).
 
 ## Dùng Win+V thay clipboard của Windows

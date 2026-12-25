@@ -139,6 +139,42 @@ try {
   Start-Process $Exe; Pump 6000
   Shot '6-settings-again'
   if ($app.HasExited) { throw "app exited: $($app.ExitCode)" }
+
+  # A real incognito tab: skipped by default, recorded once turned on.
+  function CopyIncognito($text) {
+    $page = Join-Path $env:TEMP 'incognito.html'
+    Set-Content $page "<meta charset=utf-8><body style='height:900px'>$text"
+    $chromeData = Join-Path $env:TEMP "chrome-$(Get-Random)"
+    $exe = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+    Start-Process $exe '--incognito', '--no-first-run', '--no-default-browser-check', '--window-position=0,0', '--window-size=900,650', "--user-data-dir=$chromeData", "file:///$($page.Replace('\', '/'))"
+    Pump 7000
+    [void] [Native.User32]::SetCursorPos(450, 450); Pump 200
+    [Native.User32]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Pump 60
+    [Native.User32]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Pump 500
+    [Windows.Forms.SendKeys]::SendWait('^a'); Pump 300
+    [Windows.Forms.SendKeys]::SendWait('^c'); Pump 2500
+    Shot "7-incognito-$text"
+    $copied = [Windows.Forms.Clipboard]::GetText().Trim()
+    $marked = [Windows.Forms.Clipboard]::GetDataObject().GetFormats() -contains 'CanIncludeInClipboardHistory'
+    Write-Host "incognito copy: '$copied', marked: $marked"
+    if ($copied -ne $text -or -not $marked) { throw 'the test did not copy from an incognito tab' }
+    Get-Process chrome -ErrorAction SilentlyContinue | Stop-Process -Force; Pump 1000
+  }
+  CopyIncognito 'ANDANH1'
+  if (Items | Where-Object { $_.text -like '*ANDANH1*' }) { throw 'recorded an incognito copy although that is off' }
+  Write-Host 'ok: incognito copy skipped by default'
+
+  Stop-Process -Id $app.Id -Force; Pump 1500
+  $file = Join-Path $data 'settings.json'
+  $saved = Get-Content -Raw $file | ConvertFrom-Json
+  $saved | Add-Member -Force recordIncognito $true
+  $saved | ConvertTo-Json -Depth 9 | Set-Content $file
+  $log = Join-Path $shots 'app2.log'
+  $app = Start-Process $Exe -PassThru -RedirectStandardError $log
+  Until 'app is watching again' { Select-String -Quiet -SimpleMatch 'watching the clipboard' $log }
+  Pump 3000
+  CopyIncognito 'ANDANH2'
+  Until 'incognito copy recorded when turned on' { Items | Where-Object { $_.text -like '*ANDANH2*' } }
 } finally {
   if (-not $app.HasExited) { Stop-Process -Id $app.Id -Force }
 }

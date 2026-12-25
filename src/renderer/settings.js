@@ -36,6 +36,7 @@ function fillGeneral() {
   $('#overrideWinV').checked = settings.overrideWinV;
   if (settings.hotkeyError) msg($('#general-msg'), settings.hotkeyError, true);
   $('#pasteOnSelect').checked = settings.pasteOnSelect;
+  $('#recordIncognito').checked = settings.recordIncognito;
   $('#launchAtLogin').checked = settings.launchAtLogin;
   $('#maxItems').value = settings.maxItems;
   $('#maxFileCopyMB').value = settings.maxFileCopyMB;
@@ -140,7 +141,7 @@ $('#overrideWinV').onchange = async (e) => {
   e.target.disabled = false;
 };
 
-for (const id of ['pasteOnSelect', 'launchAtLogin']) {
+for (const id of ['pasteOnSelect', 'recordIncognito', 'launchAtLogin']) {
   $(`#${id}`).onchange = (e) => save({ [id]: e.target.checked });
 }
 for (const id of ['maxItems', 'maxFileCopyMB']) {
@@ -177,6 +178,7 @@ $('#clear').onclick = async () => {
 api.on('sync:status', showStatus);
 hydrateIcons();
 if (IS_MAC) {
+  $('#incognito-row').style.display = 'none';
   document.querySelectorAll('[data-mac]').forEach((el) => { el.textContent = el.dataset.mac; });
   $('#overrideWinV').closest('.setting').style.display = 'none';
 }

@@ -106,7 +106,8 @@ fn to_png(data: &[u8]) -> Option<(Vec<u8>, isize, isize)> {
     }
 }
 
-pub fn read_clipboard() -> Option<Content> {
+// Browsers do not mark incognito copies here in a way that keeps them out.
+pub fn read_clipboard(_incognito: bool) -> Option<Content> {
     autoreleasepool(|_| {
         if PRIVATE_TYPES.iter().any(|t| has_type(t)) {
             return None;

@@ -263,9 +263,25 @@ fn changed(app: &AppHandle) {
     let _ = app.state::<Shared>().jobs.send(Job::Soon(Duration::from_secs(5)));
 }
 
+fn is_browser(path: &str) -> bool {
+    const BROWSERS: [&str; 8] = ["chrome", "msedge", "brave", "vivaldi", "opera", "browser", "chromium", "firefox"];
+    let name = path.rsplit(['/', '\\']).next().unwrap_or_default().to_lowercase();
+    BROWSERS.contains(&name.strip_suffix(".exe").unwrap_or(&name))
+}
+
+#[test]
+fn knows_browsers_from_other_apps() {
+    assert!(is_browser(r"C:\Program Files\Google\Chrome\Application\chrome.exe"));
+    assert!(is_browser(r"C:\x\MSEDGE.EXE"));
+    assert!(!is_browser(r"C:\Program Files\KeePassXC\KeePassXC.exe"));
+}
+
 fn capture(app: &AppHandle, icons: &Mutex<HashMap<String, Value>>) {
-    let Some(content) = native::read_clipboard() else { return };
-    let source = native::app_path(native::foreground()).map_or(Value::Null, |path| {
+    let path = native::app_path(native::foreground());
+    let incognito = path.as_deref().is_some_and(is_browser)
+        && app.state::<Shared>().settings.lock().unwrap().flag("recordIncognito");
+    let Some(content) = native::read_clipboard(incognito) else { return };
+    let source = path.map_or(Value::Null, |path| {
         let name = std::path::Path::new(&path).file_stem()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
