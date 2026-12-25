@@ -11,6 +11,9 @@ impl Cloud for Folder {
     fn get(&mut self, name: &str) -> Result<Option<Vec<u8>>, String> {
         Ok(fs::read(self.0.join(name)).ok())
     }
+    fn lacks(&mut self, name: &str) -> Result<bool, String> {
+        Ok(!self.0.join(name).exists())
+    }
     fn put(&mut self, name: &str, data: &[u8]) -> Result<(), String> {
         fs::write(self.0.join(name), data).map_err(|e| e.to_string())
     }
@@ -83,6 +86,38 @@ fn two_devices_share_an_encrypted_cloud() {
     assert!(s.get(&long).is_err());
     assert!(!s.blob(&blob).exists());
     assert!(s.list().iter().any(|i| i["text"] == "trả lời"));
+}
+
+#[test]
+fn missing_pictures_are_made_up_for() {
+    let mut cloud = Folder(temp("cloud"));
+    let (a, b) = (device("a"), device("b"));
+    let picture = temp("pictures").join("ảnh.png");
+    fs::write(&picture, "PNGDATA").unwrap();
+    let path = picture.to_string_lossy().into_owned();
+    a.lock().unwrap().add(Content::Files(vec![path]), Value::Null, 1024);
+
+    // Sent without its file: the other device knows the item, not the picture.
+    run(&mut cloud, &a, None, false).unwrap();
+    assert!(run(&mut cloud, &b, None, true).unwrap());
+    let blob = blob_keys(&b.lock().unwrap().list()[0])[0].clone();
+    let here = |s: &Mutex<Store>| s.lock().unwrap().blob(&blob).exists();
+    assert!(!here(&b));
+
+    // The next rounds send and fetch it although the item did not change.
+    run(&mut cloud, &a, None, true).unwrap();
+    assert!(run(&mut cloud, &b, None, true).unwrap());
+    assert_eq!(fs::read(b.lock().unwrap().blob(&blob)).unwrap(), b"PNGDATA");
+    assert!(!run(&mut cloud, &b, None, true).unwrap());
+
+    // Lost in the cloud and on one device: the other one sends it again.
+    fs::remove_file(cloud.0.join(&blob)).unwrap();
+    fs::remove_file(b.lock().unwrap().blob(&blob)).unwrap();
+    run(&mut cloud, &b, None, true).unwrap();
+    assert!(!here(&b));
+    run(&mut cloud, &a, None, true).unwrap();
+    run(&mut cloud, &b, None, true).unwrap();
+    assert!(here(&b));
 }
 
 // Written by version 0.1 (Electron) with the passphrase below.

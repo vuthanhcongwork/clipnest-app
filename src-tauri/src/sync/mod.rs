@@ -27,6 +27,10 @@ pub trait Cloud {
     fn get(&mut self, name: &str) -> Result<Option<Vec<u8>>, String>;
     fn put(&mut self, name: &str, data: &[u8]) -> Result<(), String>;
     fn delete(&mut self, name: &str) -> Result<(), String>;
+    // True when it is known, without asking for each file, that `name` is gone.
+    fn lacks(&mut self, _name: &str) -> Result<bool, String> {
+        Ok(false)
+    }
 }
 
 pub type Key = [u8; 32];
@@ -96,6 +100,11 @@ fn updated(item: &Value) -> u64 {
     item["updatedAt"].as_u64().unwrap_or(0)
 }
 
+fn remote_blobs(item: &Value) -> Vec<String> {
+    item["remoteBlobs"].as_array().into_iter().flatten()
+        .filter_map(Value::as_str).map(String::from).collect()
+}
+
 // Local is newer: upload its blobs (if new) and return the remote metadata.
 fn push(
     cloud: &mut dyn Cloud,
@@ -105,10 +114,6 @@ fn push(
     remote: Option<&Value>,
     sync_files: bool,
 ) -> Result<Value, String> {
-    let remote_blobs = |r: &Value| -> Vec<String> {
-        r["remoteBlobs"].as_array().into_iter().flatten()
-            .filter_map(Value::as_str).map(String::from).collect()
-    };
     let remote = remote.filter(|r| !deleted(r));
     if deleted(local) {
         for blob in remote.map(remote_blobs).unwrap_or_default() {
@@ -131,6 +136,76 @@ fn push(
     Ok(item)
 }
 
+// Same version on both sides: upload blobs this device has and the cloud does
+// not, e.g. after an interrupted upload or once file sync is turned on.
+fn push_missing(
+    cloud: &mut dyn Cloud,
+    store: &Mutex<Store>,
+    key: Option<&Key>,
+    local: &Value,
+    remote: &mut Value,
+    sync_files: bool,
+) -> Result<bool, String> {
+    if local["type"] == "files" && !sync_files {
+        return Ok(false);
+    }
+    let mut uploaded = remote_blobs(remote);
+    let mut sent = false;
+    for blob in blob_keys(local) {
+        let listed = uploaded.contains(&blob);
+        if listed && !cloud.lacks(&blob)? {
+            continue;
+        }
+        let path = store.lock().unwrap().blob(&blob);
+        let Ok(data) = fs::read(path) else { continue };
+        cloud.put(&blob, &encode(key, data)?)?;
+        if !listed {
+            uploaded.push(blob);
+        }
+        sent = true;
+    }
+    if sent {
+        remote["remoteBlobs"] = uploaded.into();
+    }
+    Ok(sent)
+}
+
+// Downloads the blobs this device does not have yet and draws the thumbnail of
+// a picture. Returns true when something new arrived.
+fn fetch_blobs(
+    cloud: &mut dyn Cloud,
+    store: &Mutex<Store>,
+    key: Option<&Key>,
+    remote: &Value,
+) -> Result<bool, String> {
+    let mut arrived = false;
+    for name in remote_blobs(remote).iter().filter(|n| safe_name(n)) {
+        let path = store.lock().unwrap().blob(name);
+        if path.exists() {
+            continue;
+        }
+        if let Some(data) = cloud.get(name)? {
+            fs::write(path, decode(key, data)?).map_err(|e| e.to_string())?;
+            arrived = true;
+        }
+    }
+    if remote["type"] == "image" {
+        let id = remote["id"].as_str().filter(|i| safe_name(i));
+        if let (Some(id), Some(blob)) = (id, blob_keys(remote).first()) {
+            let (from, to) = {
+                let store = store.lock().unwrap();
+                (store.blob(blob), store.thumb(id))
+            };
+            if arrived || !to.exists() {
+                if let Some(small) = fs::read(from).ok().and_then(|d| native::thumbnail(&d, THUMB_WIDTH)) {
+                    arrived |= fs::write(to, small).is_ok();
+                }
+            }
+        }
+    }
+    Ok(arrived)
+}
+
 // Remote is newer: download missing blobs. The caller stores the item.
 fn pull(
     cloud: &mut dyn Cloud,
@@ -138,32 +213,12 @@ fn pull(
     key: Option<&Key>,
     remote: &Value,
 ) -> Result<Value, String> {
+    if !deleted(remote) {
+        fetch_blobs(cloud, store, key, remote)?;
+    }
     let mut item = remote.clone();
-    let blobs = item.as_object_mut().and_then(|o| o.remove("remoteBlobs"));
-    if deleted(&item) {
-        return Ok(item);
-    }
-    let names = blobs.as_ref().and_then(Value::as_array).into_iter().flatten();
-    for name in names.filter_map(Value::as_str).filter(|n| safe_name(n)) {
-        let path = store.lock().unwrap().blob(name);
-        if path.exists() {
-            continue;
-        }
-        if let Some(data) = cloud.get(name)? {
-            fs::write(path, decode(key, data)?).map_err(|e| e.to_string())?;
-        }
-    }
-    if item["type"] == "image" {
-        let id = item["id"].as_str().filter(|i| safe_name(i));
-        if let (Some(id), Some(blob)) = (id, blob_keys(&item).first()) {
-            let (from, to) = {
-                let store = store.lock().unwrap();
-                (store.blob(blob), store.thumb(id))
-            };
-            if let Some(small) = fs::read(from).ok().and_then(|d| native::thumbnail(&d, THUMB_WIDTH)) {
-                let _ = fs::write(to, small);
-            }
-        }
+    if let Some(fields) = item.as_object_mut() {
+        fields.remove("remoteBlobs");
     }
     Ok(item)
 }
@@ -192,12 +247,19 @@ pub fn run(
     let mut merged = Map::new();
     let mut incoming = vec![];
     let mut dirty = false;
+    let mut arrived = false;
     for id in ids {
         let (l, r) = (local.get(id), remote.get(id));
         match (l, r) {
             (Some(l), r) if r.is_none_or(|r| updated(l) > updated(r)) => {
                 merged.insert(id.clone(), push(cloud, store, key, l, r, sync_files)?);
                 dirty = true;
+            }
+            (Some(l), Some(r)) if updated(l) == updated(r) && !deleted(l) && !deleted(r) => {
+                let mut item = r.clone();
+                dirty |= push_missing(cloud, store, key, l, &mut item, sync_files)?;
+                arrived |= fetch_blobs(cloud, store, key, &item)?;
+                merged.insert(id.clone(), item);
             }
             (l, Some(r)) => {
                 if l.is_none_or(|l| updated(r) > updated(l)) {
@@ -219,7 +281,7 @@ pub fn run(
         cloud.put("index.json", &encode(key, text.into_bytes())?)?;
     }
 
-    let mut changed = false;
+    let mut changed = arrived;
     let mut store = store.lock().unwrap();
     for item in incoming {
         let Some(id) = item["id"].as_str().map(String::from) else { continue };

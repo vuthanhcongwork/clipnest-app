@@ -325,21 +325,27 @@ pub fn make_panel(window: &WebviewWindow) {
     }
 }
 
-// Docks the panel to the bottom of the screen the mouse is on, `height` points
-// tall plus, when `preview` is on, room for the preview.
+// Docks the panel to the bottom of the screen the mouse is on, or of the one it
+// is already on when it is open. It is `height` points tall plus, when `preview` is on, room for the preview.
 pub fn place_panel(window: &WebviewWindow, height: f64, preview: bool) {
     autoreleasepool(|_| unsafe {
         let window: &AnyObject = &*ns_window(window).cast();
-        let mouse: NSPoint = msg_send![class!(NSEvent), mouseLocation];
+        let visible: bool = msg_send![window, isVisible];
+        let at: NSPoint = if visible {
+            let f: NSRect = msg_send![window, frame];
+            NSPoint::new(f.origin.x + f.size.width / 2.0, f.origin.y + f.size.height / 2.0)
+        } else {
+            msg_send![class!(NSEvent), mouseLocation]
+        };
         let screens: Obj = msg_send![class!(NSScreen), screens];
         let count: usize = msg_send![&*screens, count];
         for i in 0..count {
             let screen: Obj = msg_send![&*screens, objectAtIndex: i];
             let f: NSRect = msg_send![&*screen, frame];
-            let inside = mouse.x >= f.origin.x
-                && mouse.x <= f.origin.x + f.size.width
-                && mouse.y >= f.origin.y
-                && mouse.y <= f.origin.y + f.size.height;
+            let inside = at.x >= f.origin.x
+                && at.x <= f.origin.x + f.size.width
+                && at.y >= f.origin.y
+                && at.y <= f.origin.y + f.size.height;
             if inside || i + 1 == count {
                 let area: NSRect = msg_send![&*screen, visibleFrame];
                 let extra = if preview { (area.size.height * 0.6).round().min(560.0) } else { 0.0 };

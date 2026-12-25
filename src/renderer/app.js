@@ -48,6 +48,8 @@ function matches(item, q) {
   return q.split(/\s+/).every((w) => hay.includes(w));
 }
 
+const NO_PICTURE = `<div class="missing">${icon('warning')}Chưa xem được ảnh: ảnh chưa tải về máy này hoặc định dạng không được hỗ trợ</div>`;
+
 // A copied image file is shown as a picture.
 function isImageFile(item) {
   return item.type === 'files' && item.files.length === 1
@@ -242,7 +244,9 @@ preview.addEventListener('click', (e) => {
 // A full image may not be on this device yet (synced item): fall back to the thumbnail.
 preview.addEventListener('error', (e) => {
   const img = e.target;
-  if (img.tagName === 'IMG' && !img.src.startsWith(`${CLIP}thumb/`)) img.src = `${CLIP}thumb/${visible[selected].id}`;
+  if (img.tagName !== 'IMG' || !img.closest('.preview-body')) return;
+  if (visible[selected].type === 'image' && !img.src.startsWith(`${CLIP}thumb/`)) img.src = `${CLIP}thumb/${visible[selected].id}`;
+  else img.outerHTML = NO_PICTURE;
 }, true);
 
 // ---------------------------------------------------------------- menu
@@ -294,7 +298,9 @@ strip.addEventListener('click', (e) => {
 
 // Hide file icons whose thumbnail is missing (CSP blocks inline onerror handlers).
 strip.addEventListener('error', (e) => {
-  if (e.target.tagName === 'IMG' && !e.target.classList.contains('thumb')) e.target.style.visibility = 'hidden';
+  if (e.target.tagName !== 'IMG') return;
+  if (e.target.classList.contains('thumb')) e.target.outerHTML = NO_PICTURE;
+  else e.target.style.visibility = 'hidden';
 }, true);
 
 strip.addEventListener('contextmenu', (e) => {

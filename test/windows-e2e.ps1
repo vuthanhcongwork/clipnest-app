@@ -37,6 +37,14 @@ function Pixels($name, $red, $green, $blue) {
   $bmp.Dispose(); $n
 }
 function OrangePixels($name) { Pixels $name 255 165 0 }
+# Share of sampled pixels that differ between two screenshots, in percent.
+function Difference($a, $b) {
+  $p = [Drawing.Bitmap]::FromFile((Join-Path $shots "$a.png")); $q = [Drawing.Bitmap]::FromFile((Join-Path $shots "$b.png")); $n = 0; $all = 0
+  for ($x = 0; $x -lt $p.Width; $x += 6) { for ($y = 0; $y -lt $p.Height; $y += 6) {
+    $all++; if ($p.GetPixel($x, $y) -ne $q.GetPixel($x, $y)) { $n++ }
+  } }
+  $p.Dispose(); $q.Dispose(); 100 * $n / $all
+}
 function Items { if (Test-Path $history) { (Get-Content -Raw $history | ConvertFrom-Json).items } }
 function Until($what, [scriptblock] $test) {
   foreach ($i in 1..60) { if (& $test) { Write-Host "ok: $what"; return }; Pump 250 }
@@ -98,11 +106,16 @@ try {
   # Preview of the picture, the second card.
   [Windows.Forms.SendKeys]::SendWait('^+v'); Pump 2000
   [Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Pump 800
+  Shot '3-before-preview'
   [Windows.Forms.SendKeys]::SendWait(' '); Pump 2500
   Shot '3-preview'
   if ((OrangePixels '3-preview') -lt 1000) { throw 'the picture is not shown in the preview' }
   Write-Host 'ok: picture shown on the card and in the preview'
-  [Windows.Forms.SendKeys]::SendWait('{ESC}'); Pump 500
+  [Windows.Forms.SendKeys]::SendWait(' '); Pump 1500
+  Shot '3-after-preview'
+  $changed = Difference '3-before-preview' '3-after-preview'
+  Write-Host "changed by opening and closing the preview: $changed %"
+  if ($changed -gt 3) { throw 'the panel is not back as it was after the preview' }
   [Windows.Forms.SendKeys]::SendWait('{ESC}'); Pump 1000
   Shot '4-closed'
   $form.Close()

@@ -6,8 +6,8 @@ use std::ptr::null;
 
 use clipboard_win::{options, raw, Clipboard};
 use image::ImageFormat;
-use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
-use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, POINT};
+use tauri::WebviewWindow;
+use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{
     DeleteObject, GetDC, GetDIBits, ReleaseDC, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS,
 };
@@ -23,10 +23,11 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::Shell::{SHGetFileInfoW, ShellExecuteW, SHFILEINFOW, SHGFI_ICON};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    DestroyIcon, GetCursorPos, GetForegroundWindow, GetIconInfo, GetWindowThreadProcessId,
+    DestroyIcon, GetCursorPos, GetForegroundWindow, GetIconInfo, GetWindowRect,
+    GetWindowThreadProcessId,
     MessageBoxW, SetForegroundWindow, SetWindowPos, ShowWindow, HWND_TOPMOST, ICONINFO, IDYES,
     MB_ICONQUESTION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL,
+    SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL,
 };
 
 use crate::clip::Content;
@@ -244,13 +245,15 @@ pub fn make_panel(window: &WebviewWindow) {
     let _ = window.set_focusable(false);
 }
 
-// Docks the panel to the bottom of the work area of the screen under the mouse.
+// Docks the panel to the bottom of the work area of the screen under the mouse,
+// or of the screen it is already on when it is open.
 pub fn place_panel(window: &WebviewWindow, height: f64, preview: bool) {
-    let monitor = window
-        .cursor_position()
-        .ok()
-        .and_then(|p| window.monitor_from_point(p.x, p.y).ok().flatten())
-        .or_else(|| window.primary_monitor().ok().flatten());
+    let monitor = if window.is_visible().unwrap_or(false) {
+        window.current_monitor().ok().flatten()
+    } else {
+        window.cursor_position().ok().and_then(|p| window.monitor_from_point(p.x, p.y).ok().flatten())
+    };
+    let monitor = monitor.or_else(|| window.primary_monitor().ok().flatten());
     let Some(monitor) = monitor else { return };
     let area = monitor.work_area();
     let scale = monitor.scale_factor();
@@ -258,8 +261,25 @@ pub fn place_panel(window: &WebviewWindow, height: f64, preview: bool) {
     let extra = if preview { (room * 0.6).round().min(560.0) } else { 0.0 };
     let pixels = ((height + extra).min(room) * scale).round() as u32;
     let top = area.position.y + area.size.height as i32 - pixels as i32;
-    let _ = window.set_position(PhysicalPosition::new(area.position.x, top));
-    let _ = window.set_size(PhysicalSize::new(area.size.width, pixels));
+    // Position and size change in one step: in between, the panel could lie
+    // mostly on a screen below with another scale, and Windows would rescale it.
+    let (left, right) = (area.position.x, area.position.x + area.size.width as i32);
+    let bottom = top + pixels as i32;
+    let hwnd = handle(window) as *mut c_void;
+    // Arriving from a screen with another scale still rescales it once.
+    for _ in 0..3 {
+        unsafe {
+            SetWindowPos(
+                hwnd, std::ptr::null_mut(), left, top, right - left, bottom - top,
+                SWP_NOACTIVATE | SWP_NOZORDER,
+            );
+            let mut now: RECT = std::mem::zeroed();
+            GetWindowRect(hwnd, &mut now);
+            if (now.left, now.top, now.right, now.bottom) == (left, top, right, bottom) {
+                break;
+            }
+        }
+    }
 }
 
 pub fn show_panel(window: &WebviewWindow) {

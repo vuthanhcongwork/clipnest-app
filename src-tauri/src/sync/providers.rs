@@ -202,6 +202,11 @@ impl Client {
 }
 
 impl Cloud for Client {
+    // Google Drive lists all names at the start of a round.
+    fn lacks(&mut self, name: &str) -> Result<bool, String> {
+        Ok(self.id == "gdrive" && self.drive_id(name)?.is_none())
+    }
+
     fn get(&mut self, name: &str) -> Result<Option<Vec<u8>>, String> {
         let (res, gone) = match self.id.as_str() {
             "onedrive" => {

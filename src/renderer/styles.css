@@ -292,7 +292,7 @@ html, body {
 .files .first .name { font-weight: var(--fontWeightSemibold); word-break: break-all; }
 .files .more { color: var(--colorNeutralForeground3); font-size: var(--fontSizeBase200); line-height: var(--lineHeightBase200); }
 /* Fluent MessageBar (warning) */
-.files .missing {
+.missing {
   display: flex;
   gap: 6px;
   padding: 6px var(--spacingHorizontalS);
@@ -303,7 +303,7 @@ html, body {
   font-size: var(--fontSizeBase200);
   line-height: var(--lineHeightBase200);
 }
-.files .missing .icon { color: var(--colorStatusWarningForeground1); }
+.missing .icon { color: var(--colorStatusWarningForeground1); }
 
 .card-foot {
   display: flex;

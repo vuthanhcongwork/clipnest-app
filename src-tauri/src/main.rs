@@ -818,8 +818,9 @@ fn serve(app: &AppHandle, uri: &tauri::http::Uri) -> Option<(&'static str, Vec<u
                 let first = &store.get(name).ok()?["files"][0];
                 let path = std::path::PathBuf::from(first["path"].as_str()?);
                 let kind = image_type(first["name"].as_str()?)?;
+                // Our copy first: on another device the same path may be another file.
                 let copy = first["blob"].as_str().filter(|b| safe_name(b)).map(|b| store.blob(b));
-                (if path.exists() { path } else { copy? }, kind)
+                (copy.filter(|c| c.exists()).unwrap_or(path), kind)
             }
             _ => return None,
         }
