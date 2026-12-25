@@ -61,7 +61,13 @@ async function until(what, fn, ms = 10000) {
     const file = path.join(os.tmpdir(), 'tài liệu.txt');
     fs.writeFileSync(file, 'x');
     const copied = Date.now();
-    osa(`set the clipboard to (POSIX file "${file}")`);
+    // Now and then the clipboard is still empty after this on a CI machine.
+    await until('test file on the clipboard', () => {
+      osa(`set the clipboard to (POSIX file "${file}")`);
+      const kinds = osa('clipboard info');
+      console.log('clipboard:', kinds || 'empty');
+      return kinds;
+    }, 30000);
     await until('file recorded', () => fs.readFileSync(history, 'utf8').normalize('NFC').includes('tài liệu.txt'), 60000);
     console.log(`ok: copied file recorded after ${Date.now() - copied} ms`);
 

@@ -99,10 +99,11 @@ jobs:
           cp -R /tmp/dmg/Clipnest.app /tmp/Clipnest.app
           codesign --verify --deep --strict /tmp/Clipnest.app
           lipo -archs /tmp/Clipnest.app/Contents/MacOS/clipnest
-      - name: Test on Apple Silicon
-        run: node test/mac-e2e.js /tmp/Clipnest.app arm64
       - name: Test as Intel through Rosetta
         run: node test/mac-e2e.js /tmp/Clipnest.app x86_64
+      - name: Test on Apple Silicon
+        if: always()
+        run: node test/mac-e2e.js /tmp/Clipnest.app arm64
       - uses: actions/upload-artifact@v4
         if: always()
         with:
