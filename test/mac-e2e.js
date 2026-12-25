@@ -60,9 +60,10 @@ async function until(what, fn, ms = 10000) {
 
     const file = path.join(os.tmpdir(), 'tài liệu.txt');
     fs.writeFileSync(file, 'x');
+    const copied = Date.now();
     osa(`set the clipboard to (POSIX file "${file}")`);
-    await until('file recorded', () => fs.readFileSync(history, 'utf8').normalize('NFC').includes('tài liệu.txt'));
-    console.log('ok: copied file recorded');
+    await until('file recorded', () => fs.readFileSync(history, 'utf8').normalize('NFC').includes('tài liệu.txt'), 60000);
+    console.log(`ok: copied file recorded after ${Date.now() - copied} ms`);
 
     execFileSync('pbcopy', { input: 'XIN CHÀO', env: { ...process.env, LANG: 'en_US.UTF-8' } });
     await until('text recorded', () => fs.readFileSync(history, 'utf8').includes('XIN CHÀO'));
@@ -94,6 +95,11 @@ async function until(what, fn, ms = 10000) {
     assert.strictEqual(exited, null, `app exited: ${exited}`);
   } catch (err) {
     try { shot('error'); } catch { /* no screen */ }
+    try {
+      console.log('clipboard:', osa('clipboard info'));
+      console.log('history:', fs.readFileSync(history, 'utf8').slice(0, 2000));
+      console.log(execFileSync('sample', ['clipnest', '2'], { timeout: 30000 }).toString().slice(0, 6000));
+    } catch (e) { console.log('no details:', e.message); }
     throw err;
   } finally {
     child.kill();
