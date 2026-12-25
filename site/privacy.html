@@ -10,13 +10,13 @@
 <main>
   <section>
     <h1>Chính sách quyền riêng tư</h1>
-    <p class="muted">Clipnest · Cập nhật 24/12/2026 · <a href="#en">English</a></p>
+    <p class="muted">Clipnest · Cập nhật 25/12/2026 · <a href="#en">English</a></p>
     <p>Clipnest không có máy chủ riêng. Nhà phát triển không nhận, không xem được và không bán dữ liệu của bạn. App không có quảng cáo hay công cụ theo dõi.</p>
     <h2>Dữ liệu app lưu trên máy</h2>
     <ul>
       <li>Nội dung bạn copy: văn bản, hình ảnh, đường dẫn file và bản sao các file nhỏ.</li>
       <li>Thời gian copy, tên app nguồn và một mã ngẫu nhiên để phân biệt các máy.</li>
-      <li>Cài đặt, mã đăng nhập cloud và mật khẩu mã hoá nếu bạn có đặt. Mã đăng nhập và mật khẩu được mã hoá bằng Windows.</li>
+      <li>Cài đặt, mã đăng nhập cloud và mật khẩu mã hoá nếu bạn có đặt. Mã đăng nhập và mật khẩu được mã hoá bằng Windows (DPAPI) hoặc macOS (Keychain).</li>
     </ul>
     <p>App bỏ qua nội dung được trình quản lý mật khẩu đánh dấu là nhạy cảm và các app trong danh sách loại trừ của bạn.</p>
     <h2>Dữ liệu Google</h2>
@@ -28,20 +28,20 @@
       <li>Ngắt kết nối trong Cài đặt sẽ xoá mã đăng nhập trên máy, nhưng dữ liệu trên cloud vẫn còn.</li>
       <li>Để xoá dữ liệu trên Drive: mở Google Drive, vào Cài đặt, mục Quản lý ứng dụng, chọn Clipnest rồi xoá dữ liệu ẩn của ứng dụng.</li>
       <li>Thu hồi quyền tại <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
-      <li>Dữ liệu trên máy nằm trong thư mục <code>%APPDATA%\Clipboard Sync</code>. Xoá thư mục này để xoá hết.</li>
+      <li>Dữ liệu trên máy nằm trong thư mục ghi ở cuối trang Cài đặt của app. Xoá thư mục này để xoá hết. Nếu từng dùng bản 0.1, xoá thêm <code>%APPDATA%\Clipboard Sync</code> (Windows) hoặc <code>~/Library/Application Support/Clipnest</code> (macOS).</li>
     </ul>
     <h2>Liên hệ</h2>
     <p><a href="mailto:vuthanhcong1998@gmail.com">vuthanhcong1998@gmail.com</a></p>
   </section>
   <section id="en" lang="en">
     <h1>Privacy policy</h1>
-    <p class="muted">Clipnest · Updated 24 December 2026</p>
+    <p class="muted">Clipnest · Updated 25 December 2026</p>
     <p>Clipnest has no server of its own. The developer does not receive, cannot see and does not sell your data. The app has no ads or tracking.</p>
     <h2>Data stored on your computer</h2>
     <ul>
       <li>What you copy: text, images, file paths and copies of small files.</li>
       <li>The time of each copy, the name of the source app, and a random ID that tells your computers apart.</li>
-      <li>Settings, cloud sign-in tokens and your encryption passphrase if you set one. Tokens and the passphrase are encrypted by Windows.</li>
+      <li>Settings, cloud sign-in tokens and your encryption passphrase if you set one. Tokens and the passphrase are encrypted by Windows (DPAPI) or macOS (Keychain).</li>
     </ul>
     <p>The app skips content that password managers mark as sensitive, and any apps on your exclusion list.</p>
     <h2>Google user data</h2>
@@ -54,7 +54,7 @@
       <li>Disconnecting in Settings deletes the sign-in token from your computer. Data already in the cloud stays there.</li>
       <li>To delete the data in Drive, open Google Drive settings, choose Manage apps, find Clipnest and delete its hidden app data.</li>
       <li>Revoke access at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
-      <li>Local data is in <code>%APPDATA%\Clipboard Sync</code>. Delete that folder to remove all of it.</li>
+      <li>Local data is in the folder shown at the bottom of the app's Settings page. Delete that folder to remove all of it. If you used version 0.1, also delete <code>%APPDATA%\Clipboard Sync</code> (Windows) or <code>~/Library/Application Support/Clipnest</code> (macOS).</li>
     </ul>
     <h2>Contact</h2>
     <p><a href="mailto:vuthanhcong1998@gmail.com">vuthanhcong1998@gmail.com</a></p>

@@ -36,6 +36,7 @@ jobs:
           test -n "$CLIENTS"
           printf '%s' "$CLIENTS" > src-tauri/clients.json
       - run: cargo test --release --manifest-path src-tauri/Cargo.toml
+      - run: Remove-Item -Recurse -Force src-tauri/target/release/bundle -ErrorAction SilentlyContinue # from the cache
       - run: npx tauri build --bundles nsis
       # Saved before the end-to-end test, so a failing test keeps the build.
       - uses: actions/cache/save@v4
@@ -56,7 +57,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: installer-windows
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          path: src-tauri/target/release/bundle/nsis/Clipnest_0*.exe
           retention-days: 14
   mac:
     runs-on: macos-15
@@ -83,6 +84,7 @@ jobs:
           printf '%s' "$CLIENTS" > src-tauri/clients.json
       - run: rustup target add x86_64-apple-darwin
       - run: cargo test --release --target aarch64-apple-darwin --manifest-path src-tauri/Cargo.toml
+      - run: rm -rf src-tauri/target/universal-apple-darwin/release/bundle # from the cache
       # One app that runs on both Apple and Intel chips.
       - run: npx tauri build --target universal-apple-darwin --bundles app,dmg
       - uses: actions/cache/save@v4
@@ -93,7 +95,7 @@ jobs:
           key: tauri-mac-${{ hashFiles('src-tauri/Cargo.lock') }}
       - name: Check the signature and take the app out of the .dmg
         run: |
-          hdiutil attach -nobrowse -mountpoint /tmp/dmg src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg src-tauri/target/universal-apple-darwin/release/bundle/dmg/Clipnest_0*.dmg
           cp -R /tmp/dmg/Clipnest.app /tmp/Clipnest.app
           codesign --verify --deep --strict /tmp/Clipnest.app
           lipo -archs /tmp/Clipnest.app/Contents/MacOS/clipnest
@@ -110,6 +112,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: installer-mac
-          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/Clipnest_0*.dmg
           compression-level: 0
           retention-days: 14
