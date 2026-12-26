@@ -19,6 +19,7 @@ extern "C" {
     fn CGEventCreateKeyboardEvent(source: *const c_void, key: u16, down: bool) -> *mut c_void;
     fn CGEventSetFlags(event: *mut c_void, flags: u64);
     fn CGEventPost(tap: u32, event: *mut c_void);
+    fn CGWindowListCopyWindowInfo(options: u32, window: u32) -> *mut c_void;
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
@@ -326,8 +327,42 @@ pub fn make_panel(window: &WebviewWindow) {
     }
 }
 
+// Whether a window of the app `pid` reaches the bottom of `screen`, as in full
+// screen. Half the width is enough, for the two halves of a split view.
+unsafe fn fills_bottom(pid: i32, screen: NSRect, primary_height: f64) -> bool {
+    const ON_SCREEN_WITHOUT_DESKTOP: u32 = 1 | 16;
+    let list = CGWindowListCopyWindowInfo(ON_SCREEN_WITHOUT_DESKTOP, 0);
+    // The array is ours to release, which Retained does.
+    let Some(list) = Retained::from_raw(list.cast::<AnyObject>()) else {
+        return false;
+    };
+    // Window bounds count from the top of the primary screen, downwards.
+    let bottom = primary_height - screen.origin.y;
+    let count: usize = msg_send![&*list, count];
+    (0..count).any(|i| {
+        let info: Obj = msg_send![&*list, objectAtIndex: i];
+        let value = |dict: &AnyObject, key: &str| -> f64 {
+            let number: Option<Obj> = msg_send![dict, objectForKey: &*ns(key)];
+            number.map_or(0.0, |n| msg_send![&*n, doubleValue])
+        };
+        if value(&info, "kCGWindowOwnerPID") != f64::from(pid) || value(&info, "kCGWindowLayer") != 0.0 {
+            return false;
+        }
+        let bounds: Option<Obj> = msg_send![&*info, objectForKey: &*ns("kCGWindowBounds")];
+        let Some(bounds) = bounds else { return false };
+        let (x, y) = (value(&bounds, "X"), value(&bounds, "Y"));
+        let (width, height) = (value(&bounds, "Width"), value(&bounds, "Height"));
+        let overlap = (x + width).min(screen.origin.x + screen.size.width) - x.max(screen.origin.x);
+        (y + height - bottom).abs() <= 2.0
+            && overlap >= screen.size.width / 2.0 - 8.0
+            && height >= screen.size.height * 0.8
+    })
+}
+
 // Docks the panel to the bottom of the screen the mouse is on, or of the one it
 // is already on when it is open. It is `height` points tall plus, when `preview` is on, room for the preview.
+// It stays clear of the Dock, except when the app in front fills the screen down
+// to its bottom: then it goes to the bottom too, over the room kept for the Dock.
 pub fn place_panel(window: &WebviewWindow, height: f64, preview: bool) {
     autoreleasepool(|_| unsafe {
         let window: &AnyObject = &*ns_window(window).cast();
@@ -348,9 +383,18 @@ pub fn place_panel(window: &WebviewWindow, height: f64, preview: bool) {
                 && at.y >= f.origin.y
                 && at.y <= f.origin.y + f.size.height;
             if inside || i + 1 == count {
-                let area: NSRect = msg_send![&*screen, visibleFrame];
-                let extra = if preview { (area.size.height * 0.6).round().min(560.0) } else { 0.0 };
-                let size = NSSize::new(area.size.width, (height + extra).min(area.size.height));
+                let visible: NSRect = msg_send![&*screen, visibleFrame];
+                let primary: Obj = msg_send![&*screens, objectAtIndex: 0usize];
+                let primary: NSRect = msg_send![&*primary, frame];
+                let area = if fills_bottom(foreground() as i32, f, primary.size.height) {
+                    f
+                } else {
+                    visible
+                };
+                // From there up to the menu bar.
+                let room = visible.origin.y + visible.size.height - area.origin.y;
+                let extra = if preview { (room * 0.6).round().min(560.0) } else { 0.0 };
+                let size = NSSize::new(area.size.width, (height + extra).min(room));
                 let frame = NSRect::new(area.origin, size);
                 let _: () = msg_send![window, setFrame: frame, display: true];
                 break;
